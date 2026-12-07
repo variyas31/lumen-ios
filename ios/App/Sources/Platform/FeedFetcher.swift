@@ -2,26 +2,27 @@ import Foundation
 import LumenCore
 
 /// Fetches feeds directly from publishers. No servers of ours are involved.
-/// - Conditional GET (ETag / Last-Modified) so unchanged feeds cost a few hundred bytes.
-/// - Hard limits: 15 s timeout, 3 MB body, 4 concurrent hosts, honest User-Agent.
-/// - Exponential backoff per feed after failures, persisted in `FeedHealth`.
+///
+/// Fail-safes:
+/// - Conditional GET (ETag / Last-Modified): unchanged feeds cost a few hundred bytes.
+/// - Hard limits: 15 s per request (10 s in background), 3 MB body, 4 feeds at once, 2 per host.
+/// - Captive-portal detection: an HTML page instead of XML is not blamed on the publisher.
+/// - Two-phase health update: when *every* feed fails with a network error we're offline, so no
+///   feed is penalised and all of them are retried the moment the connection returns.
+/// - Per-feed exponential backoff with jitter; Retry-After honoured; 410 Gone / repeated 403
+///   pause a feed and surface it in Settings > Diagnostics instead of retrying forever.
+/// - Deadline: stops starting new fetches when the background budget runs out.
 actor FeedFetcher {
-    struct Validators: Codable, Sendable { var etag: String?; var lastModified: String? }
-    struct FeedHealth: Codable, Sendable {
-        var validators = Validators()
-        var consecutiveFailures = 0
-        var nextAllowed: Date = .distantPast
-        var lastError: String?
-    }
-    enum Outcome: Sendable { case updated(ParsedFeed), notModified, skipped, failed(String) }
+    enum Outcome: Sendable { case updated(ParsedFeed), notModified, skipped, failed(FetchFailure) }
 
     private let session: URLSession
-    private(set) var health: [String: FeedHealth]
+    private(set) var health: [String: SourceHealth]
     private let maxBytes = 3 * 1024 * 1024
 
-    init(health: [String: FeedHealth] = [:]) {
+    init(health: [String: SourceHealth] = [:]) {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 15
+        config.timeoutIntervalForResource = 30
         config.waitsForConnectivity = false
         config.httpMaximumConnectionsPerHost = 2
         config.requestCachePolicy = .reloadIgnoringLocalCacheData   // we manage validators ourselves
@@ -33,61 +34,104 @@ actor FeedFetcher {
         self.health = health
     }
 
-    func fetch(_ feed: FeedSource, now: Date = Date(), lowData: Bool) async -> Outcome {
-        var h = health[feed.id] ?? FeedHealth()
-        guard now >= h.nextAllowed else { return .skipped }
-        var request = URLRequest(url: feed.url)
-        // Feeds are small and always allowed; images obey Low Data Mode separately (ImageLoader).
-        if let e = h.validators.etag { request.setValue(e, forHTTPHeaderField: "If-None-Match") }
-        if let m = h.validators.lastModified { request.setValue(m, forHTTPHeaderField: "If-Modified-Since") }
+    /// Settings > Diagnostics > "Try again" on a paused feed.
+    func resume(_ feedID: String) {
+        if let h = health[feedID] { health[feedID] = FetchHealthPolicy.resume(h) }
+    }
+
+    func forget(except liveIDs: Set<String>) {
+        health = health.filter { liveIDs.contains($0.key) }
+    }
+
+    private struct Raw: Sendable {
+        var outcome: Outcome
+        var etag: String?
+        var lastModified: String?
+    }
+
+    nonisolated private func fetchRaw(_ feed: FeedSource, validators: SourceHealth, timeout: TimeInterval) async -> Raw {
+        var request = URLRequest(url: feed.url, timeoutInterval: timeout)
+        if let e = validators.etag { request.setValue(e, forHTTPHeaderField: "If-None-Match") }
+        if let m = validators.lastModified { request.setValue(m, forHTTPHeaderField: "If-Modified-Since") }
         do {
             let (bytes, response) = try await session.bytes(for: request)
-            guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-            if http.statusCode == 304 { succeed(&h, http); health[feed.id] = h; return .notModified }
-            guard (200..<300).contains(http.statusCode) else { throw URLError(.init(rawValue: http.statusCode)) }
+            guard let http = response as? HTTPURLResponse else { return Raw(outcome: .failed(.network)) }
+            let etag = http.value(forHTTPHeaderField: "ETag")
+            let lastModified = http.value(forHTTPHeaderField: "Last-Modified")
+            if http.statusCode == 304 { return Raw(outcome: .notModified, etag: etag, lastModified: lastModified) }
+            guard (200..<300).contains(http.statusCode) else {
+                let ra = FetchHealthPolicy.retryAfter(http.value(forHTTPHeaderField: "Retry-After"), now: Date())
+                return Raw(outcome: .failed(.http(status: http.statusCode, retryAfter: ra)))
+            }
+            if http.expectedContentLength > Int64(maxBytes) { return Raw(outcome: .failed(.tooLarge)) }
             var data = Data()
             data.reserveCapacity(64 * 1024)
             for try await byte in bytes {
                 data.append(byte)
-                if data.count > maxBytes { throw URLError(.dataLengthExceedsMaximum) }
+                if data.count > maxBytes { return Raw(outcome: .failed(.tooLarge)) }
+                if Task.isCancelled { return Raw(outcome: .failed(.network)) }
             }
-            let parsed = try FeedParser.parse(data)
-            succeed(&h, http)
-            health[feed.id] = h
-            return .updated(parsed)
+            if FetchHealthPolicy.looksLikeHTML(contentType: http.value(forHTTPHeaderField: "Content-Type"), firstBytes: data.prefix(512)) {
+                return Raw(outcome: .failed(.unexpectedContent))
+            }
+            guard let parsed = try? FeedParser.parse(data) else { return Raw(outcome: .failed(.unparseable)) }
+            return Raw(outcome: .updated(parsed), etag: etag, lastModified: lastModified)
         } catch {
-            h.consecutiveFailures += 1
-            h.lastError = String(describing: error)
-            // 5 min, 10, 20, ... capped at 6 h.
-            let backoff = min(6 * 3600, 300 * pow(2, Double(h.consecutiveFailures - 1)))
-            h.nextAllowed = now.addingTimeInterval(backoff)
-            health[feed.id] = h
-            return .failed(h.lastError ?? "error")
+            return Raw(outcome: .failed(.network))
         }
     }
 
-    private func succeed(_ h: inout FeedHealth, _ http: HTTPURLResponse) {
-        h.consecutiveFailures = 0
-        h.lastError = nil
-        h.nextAllowed = .distantPast
-        if let e = http.value(forHTTPHeaderField: "ETag") { h.validators.etag = e }
-        if let m = http.value(forHTTPHeaderField: "Last-Modified") { h.validators.lastModified = m }
-    }
+    /// Fetches many feeds with bounded concurrency, then updates health with the full picture.
+    func fetchAll(_ feeds: [FeedSource], userInitiated: Bool, background: Bool, deadline: Date,
+                  maxConcurrent: Int = 4) async -> [(FeedSource, Outcome)] {
+        let now = Date()
+        let timeout: TimeInterval = background ? 10 : 15
+        var skipped: [(FeedSource, Outcome)] = []
+        var due: [(FeedSource, SourceHealth)] = []
+        for f in feeds {
+            let h = health[f.id] ?? SourceHealth()
+            if FetchHealthPolicy.shouldFetch(h, now: now, userInitiated: userInitiated) { due.append((f, h)) }
+            else { skipped.append((f, .skipped)) }
+        }
 
-    /// Fetches many feeds with bounded concurrency.
-    func fetchAll(_ feeds: [FeedSource], lowData: Bool, maxConcurrent: Int = 4) async -> [(FeedSource, Outcome)] {
-        await withTaskGroup(of: (FeedSource, Outcome).self) { group in
-            var results: [(FeedSource, Outcome)] = []
-            var iterator = feeds.makeIterator()
-            for _ in 0..<maxConcurrent {
-                guard let f = iterator.next() else { break }
-                group.addTask { (f, await self.fetch(f, lowData: lowData)) }
+        let raws: [(FeedSource, Raw)] = await withTaskGroup(of: (FeedSource, Raw).self) { group in
+            var results: [(FeedSource, Raw)] = []
+            var iterator = due.makeIterator()
+            func next() -> Bool {
+                guard Date() < deadline, let item = iterator.next() else { return false }
+                let f = item.0, h = item.1
+                group.addTask { (f, await self.fetchRaw(f, validators: h, timeout: timeout)) }
+                return true
             }
+            for _ in 0..<maxConcurrent { if !next() { break } }
             while let r = await group.next() {
                 results.append(r)
-                if let f = iterator.next() { group.addTask { (f, await self.fetch(f, lowData: lowData)) } }
+                _ = next()
             }
             return results
         }
+
+        let succeeded = raws.contains { r in
+            switch r.1.outcome { case .updated, .notModified: true; default: false }
+        }
+        let finished = Date()
+        var out = skipped
+        for (feed, raw) in raws {
+            let h = health[feed.id] ?? SourceHealth()
+            switch raw.outcome {
+            case .updated, .notModified:
+                health[feed.id] = FetchHealthPolicy.afterSuccess(h, now: finished, etag: raw.etag, lastModified: raw.lastModified)
+            case .failed(let failure):
+                health[feed.id] = FetchHealthPolicy.afterFailure(h, failure, now: finished, othersSucceeded: succeeded,
+                                                                 jitter: Double.random(in: 0...1))
+            case .skipped:
+                break
+            }
+            out.append((feed, raw.outcome))
+        }
+        // Feeds never started because the deadline passed are reported as skipped, unpenalised.
+        let started = Set(raws.map { $0.0.id })
+        for (f, _) in due where !started.contains(f.id) { out.append((f, .skipped)) }
+        return out
     }
 }

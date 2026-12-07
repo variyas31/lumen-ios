@@ -170,7 +170,7 @@ struct SavedView: View {
             }
             Section("Bookmarks") {
                 ForEach(model.library.bookmarks) { b in
-                    Button(b.headline) { openURL(b.url) }
+                    Button(b.headline) { if let u = model.safeURL(b.url) { openURL(u) } }
                 }
             }
         }
@@ -185,6 +185,7 @@ struct SavedView: View {
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @State private var confirmReset = false
     var body: some View {
         @Bindable var m = model
         Form {
@@ -210,8 +211,12 @@ struct SettingsView: View {
             } header: { Text("Intelligence") } footer: {
                 Text(m.library.aiMode.explanation + " Lumen has no servers of its own.")
             }
-            Section("Data & privacy") {
-                Button("Delete reading history and cached news", role: .destructive) { Task { await m.store.eraseAll() } }
+            Section {
+                NavigationLink("Diagnostics") { DiagnosticsView() }
+                Button("Clear cached news") { Task { await m.clearCachedNews() } }
+                Button("Reset everything", role: .destructive) { confirmReset = true }
+            } header: { Text("Data & privacy") } footer: {
+                Text("Clearing cached news keeps your bookmarks, settings and what Lumen has learned. Reset everything erases all of it.")
             }
             Section("About") {
                 LabeledContent("Sources", value: "\(m.activeFeeds.count) feeds")
@@ -219,6 +224,11 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("You")
+        .confirmationDialog("Erase bookmarks, settings, reading history and cached news from this iPhone?",
+                            isPresented: $confirmReset, titleVisibility: .visible) {
+            Button("Reset everything", role: .destructive) { Task { await model.eraseEverything() } }
+            Button("Cancel", role: .cancel) {}
+        }
     }
 }
 

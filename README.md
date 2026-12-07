@@ -25,3 +25,5 @@ ios/Widgets/       WidgetKit extension
 optional-server/   parked Supabase schema (not used by the app)
 scripts/           token generator + contrast gate
 ```
+
+Fail-safes (crash loops, corruption, offline, AI failures, unsafe links): see [docs/FAIL_SAFES.md](docs/FAIL_SAFES.md).

@@ -219,7 +219,7 @@ struct StoryDetailView: View {
                 }
                 section("Coverage") {
                     ForEach(model.articles(of: story)) { a in
-                        Button { openURL(a.url) } label: {
+                        Button { if let u = model.safeURL(a.url) { openURL(u) } } label: {
                             VStack(alignment: .leading, spacing: Tokens.Space.xs) {
                                 Text(model.publisherName(a.publisherID)).textStyle(Tokens.Typography.kicker).foregroundStyle(Theme.inkTertiary)
                                 Text(a.title).textStyle(Tokens.Typography.body).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)

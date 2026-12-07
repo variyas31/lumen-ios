@@ -125,8 +125,13 @@ public enum FeedParser {
             }
         }
 
+        /// Fail-safe caps: a hostile or broken feed can't exhaust memory or flood the UI.
+        static let maxEntries = 300
+        static let maxTitleLength = 300
+
         private func finishEntry() {
-            guard let title = fields["title"].map(TextKit.plainText(fromHTML:)), !title.isEmpty,
+            guard entries.count < Self.maxEntries else { return }
+            guard let fullTitle = fields["title"].map(TextKit.plainText(fromHTML:)), !fullTitle.isEmpty,
                   let linkString = link ?? fields["guid"].flatMap({ $0.hasPrefix("http") ? $0 : nil }),
                   let url = URL(string: linkString.trimmingCharacters(in: .whitespaces)),
                   url.scheme == "https" || url.scheme == "http"
@@ -134,6 +139,7 @@ public enum FeedParser {
 
             let published = (fields["pubdate"] ?? fields["published"] ?? fields["dc:date"]).flatMap(FeedDate.parse)
             let updated = (fields["updated"] ?? fields["atom:updated"]).flatMap(FeedDate.parse)
+            let title = fullTitle.count > Self.maxTitleLength ? String(fullTitle.prefix(Self.maxTitleLength)) + "\u{2026}" : fullTitle
             entries.append(FeedEntry(
                 title: title,
                 link: url,

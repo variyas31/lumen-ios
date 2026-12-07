@@ -17,7 +17,17 @@ final class AppModel {
     private(set) var publishers: [String: Publisher] = [:]
     private(set) var lastRefresh: Date?
     private(set) var lastRefreshErrors: [String] = []
+    /// Honest freshness for the banner (offline, Wi-Fi login page, stale, partial).
+    private(set) var freshness: FreshnessStatus = .fresh
+    /// Set at launch by the crash-loop guard; switches features off for this session only.
+    private(set) var recovery: RecoveryLevel = .normal
+    /// Opens after repeated model failures so a broken model can't drain the battery.
+    private(set) var modelBreaker = CircuitBreaker(failureThreshold: 3, cooldown: 600)
+    private(set) var feedHealth: [String: SourceHealth] = [:]
     var library = LocalStore.Library()
+    @ObservationIgnored private var libraryGeneration = 0
+    @ObservationIgnored private var inFlightSummaries: [String: Task<StorySummary, Never>] = [:]
+    private var lastSuccessfulRefresh: Date?
 
     let store = LocalStore()
     private var fetcher = FeedFetcher()
@@ -35,20 +45,68 @@ final class AppModel {
     let isReleaseBuild = true
     #endif
 
-    // MARK: Launch: cached-first, never blocks on the network
+    // MARK: Launch: crash-loop guarded, cached-first, never blocks on the network
 
+    @ObservationIgnored private var launched = false
+
+    /// Foreground launch from the UI.
     func launch() async {
+        // .task can fire again when the scene is recreated; bootstrap runs once, refresh is cheap
+        // (conditional GETs) and coalesced.
+        if !launched { await bootstrap(foreground: true) }
+        await refresh()
+    }
+
+    /// Loads local state. Background launches (BGAppRefresh with no UI) don't count towards
+    /// crash-loop detection, because iOS may suspend them at any moment.
+    private func bootstrap(foreground: Bool) async {
+        guard !launched else { return }
+        launched = true
+        if foreground {
+            // Written to disk *before* any risky work, so a crash below is detected next launch.
+            recovery = LaunchRecorder.begin()
+            if recovery >= .resetCaches { await store.quarantineCaches() }
+            if let msg = recovery.userMessage { await store.record(.warning, "recovery", msg) }
+        }
+
         loadCatalogue()
-        let snapshot = await store.loadSnapshot()
         library = await store.loadLibrary()
-        articles = Dictionary(snapshot.articles.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        stories = snapshot.stories
-        summaries = snapshot.summaries
-        fetcher = FeedFetcher(health: snapshot.feedHealth)
-        clusterer = StoryClusterer(embedder: NLSentenceEmbedder(), existing: snapshot.stories)
+        if recovery < .safeMode {
+            let snapshot = await store.loadSnapshot()
+            let liveIDs = Set(snapshot.stories.flatMap(\.articleIDs))
+            articles = Dictionary(snapshot.articles.filter { liveIDs.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            stories = snapshot.stories
+            summaries = RetentionPolicy.prune(summaries: snapshot.summaries, liveStoryIDs: Set(snapshot.stories.map(\.id)))
+            feedHealth = snapshot.feedHealth
+            fetcher = FeedFetcher(health: snapshot.feedHealth)
+            clusterer = StoryClusterer(embedder: NLSentenceEmbedder(), existing: snapshot.stories)
+            if !snapshot.stories.isEmpty { lastSuccessfulRefresh = snapshot.savedAt; lastRefresh = snapshot.savedAt }
+        }
         rerank()
         phase = .ready
-        await refresh()
+        probe.onReconnect = { [weak self] in
+            guard let self, self.phase == .offline || self.freshness != .fresh else { return }
+            Task { await self.refresh() }
+        }
+        if foreground { scheduleStableMark() }
+    }
+
+    /// The launch counts as clean once the app has been usable for 6 seconds.
+    private func scheduleStableMark() {
+        Task {
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            LaunchRecorder.markStable()
+        }
+    }
+
+    /// The AI mode actually in force: the user's choice, unless recovery has switched AI off.
+    var effectiveAIMode: AIMode { recovery >= .reducedAI ? .disabled : library.aiMode }
+
+    /// Settings > Diagnostics > "Leave safe mode".
+    func leaveSafeMode() {
+        recovery = .normal
+        LaunchRecorder.markStable()
+        Task { await refresh(userInitiated: true) }
     }
 
     private func loadCatalogue() {
@@ -60,37 +118,85 @@ final class AppModel {
     }
 
     var activeFeeds: [FeedSource] {
-        (catalogue + library.userFeeds).filter { $0.isFetchable(releaseBuild: isReleaseBuild) }
+        // User-added feeds are re-validated on every use (https, no local-network hosts).
+        let user = library.userFeeds.filter {
+            if case .success = LinkSafety.validateUserFeed($0.url.absoluteString) { return true }
+            return false
+        }
+        return (catalogue + user).filter { $0.isFetchable(releaseBuild: isReleaseBuild) }
     }
 
     // MARK: Refresh
 
-    func refresh() async {
-        guard phase != .refreshing else { return }
+    /// - Parameters:
+    ///   - userInitiated: pull-to-refresh; may retry feeds in short backoff.
+    ///   - background: BGAppRefresh; shorter timeouts, hard time budget.
+    ///   - budget: seconds after which no new fetches start (iOS gives background refresh ~30 s).
+    func refresh(userInitiated: Bool = false, background: Bool = false, budget: TimeInterval = 45) async {
+        if !launched { await bootstrap(foreground: false) }
+        guard phase != .refreshing, phase != .launching else { return }   // another caller is mid-launch
+        let previous = phase
         phase = .refreshing
+        defer { if phase == .refreshing { phase = previous == .offline ? .offline : .ready } }   // never stuck spinning
+
         let caps = probe.snapshot(userAllowsPCC: allowPrivateCloudCompute)
-        guard caps.networkAvailable else { phase = .offline; return }
+        guard caps.networkAvailable else {
+            phase = .offline
+            freshness = .offline(since: lastSuccessfulRefresh)
+            return
+        }
 
         let now = Date()
-        let results = await fetcher.fetchAll(activeFeeds, lowData: caps.networkExpensive)
+        let feeds = activeFeeds
+        let results = await fetcher.fetchAll(feeds, userInitiated: userInitiated, background: background,
+                                             deadline: now.addingTimeInterval(budget))
         var fresh: [Article] = []
         var errors: [String] = []
+        var failures: [FetchFailure] = []
+        var attempted = 0
+        var anySuccess = false
         for (feed, outcome) in results {
             switch outcome {
             case .updated(let parsed):
+                attempted += 1; anySuccess = true
                 fresh += builder.build(entries: parsed.entries, feed: feed, feedLanguage: parsed.language, now: now)
-            case .failed(let why): errors.append("\(feed.id): \(why)")
-            case .notModified, .skipped: break
+            case .notModified:
+                attempted += 1; anySuccess = true
+            case .failed(let why):
+                attempted += 1
+                failures.append(why)
+                errors.append("\(feed.id): \(why.label)")
+            case .skipped:
+                break
             }
         }
-        for a in fresh where articles[a.id] == nil { articles[a.id] = a }
-        clusterer.add(fresh)
-        clusterer.prune(olderThan: now.addingTimeInterval(-72 * 3600))
-        stories = clusterer.stories
-        let live = Set(stories.flatMap(\.articleIDs))
-        articles = articles.filter { live.contains($0.key) }
-        lastRefresh = now
+        feedHealth = await fetcher.health
+        if Task.isCancelled { await persist(); return }   // background time ran out: keep what we have
+
+        // Clustering (NLEmbedding vectors) is the heaviest step: run it off the main thread so the
+        // UI never freezes and the launch watchdog can never kill the app for a slow refresh.
+        do {
+            let base = clusterer
+            let newArticles = fresh.filter { articles[$0.id] == nil }
+            let cutoff = now.addingTimeInterval(-72 * 3600)
+            let updated = await Task.detached(priority: .userInitiated) { () -> StoryClusterer in
+                var c = base
+                c.add(newArticles)
+                c.prune(olderThan: cutoff)
+                return c
+            }.value
+            for a in newArticles { articles[a.id] = a }
+            clusterer = updated
+            stories = updated.stories
+            let live = Set(stories.flatMap(\.articleIDs))
+            articles = articles.filter { live.contains($0.key) }
+        }
+        if anySuccess { lastSuccessfulRefresh = now; lastRefresh = now }
         lastRefreshErrors = errors
+        freshness = FreshnessStatus.evaluate(lastSuccess: lastSuccessfulRefresh, now: now, networkAvailable: true,
+                                             failures: failures, attempted: attempted)
+        if case .captivePortal = freshness { await store.record(.warning, "network", "Wi-Fi login page detected; no feeds penalised") }
+        else if !errors.isEmpty { await store.record(.warning, "feeds", "\(errors.count) of \(attempted) feeds failed: " + errors.prefix(5).joined(separator: "; ")) }
         rerank()
         phase = .ready
         await persist()
@@ -124,6 +230,16 @@ final class AppModel {
     func summary(for story: Story, mode: SummaryMode, language: String = "en") async -> StorySummary {
         let key = "\(story.id)|\(mode.rawValue)|\(language)"
         if let s = summaries[key] { return s }
+        // Coalesce: the card, the detail view and the widget asking at once trigger one generation.
+        if let running = inFlightSummaries[key] { return await running.value }
+        let task = Task { await self.makeSummary(for: story, mode: mode, language: language, key: key) }
+        inFlightSummaries[key] = task
+        let result = await task.value
+        inFlightSummaries[key] = nil
+        return result
+    }
+
+    private func makeSummary(for story: Story, mode: SummaryMode, language: String, key: String) async -> StorySummary {
         let arts = articles(of: story)
         let feedsByID = Dictionary(activeFeeds.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         // Only articles whose source permits AI processing may be summarised.
@@ -142,12 +258,14 @@ final class AppModel {
         }
 
         let caps = probe.snapshot(userAllowsPCC: allowPrivateCloudCompute)
-        let tokens = input.sources.reduce(0) { $0 + ($1.title.count + $1.text.count) / 4 } + 400
+        let tokens = input.sources.reduce(0) { $0 + TokenBudget.estimate($1.title + ". " + $1.text) } + 400
         var chain: [any Summarizing] = []
-        switch router.route(.summarize(mode: mode, language: language, estimatedTokens: tokens, interactive: true), caps: caps, mode: library.aiMode) {
-        case .onDeviceModel:
+        switch router.route(.summarize(mode: mode, language: language, estimatedTokens: tokens, interactive: true), caps: caps, mode: effectiveAIMode) {
+        case .onDeviceModel where modelBreaker.allows():
             #if canImport(FoundationModels)
-            chain.append(FoundationModelsSummarizer())
+            chain.append(MonitoredSummarizer(FoundationModelsSummarizer()) { [weak self] failure in
+                Task { @MainActor in self?.modelOutcome(failure) }
+            })
             #endif
         default: break
         }
@@ -158,6 +276,17 @@ final class AppModel {
         }
         summaries[key] = result
         return result
+    }
+
+    private func modelOutcome(_ failure: ModelFailureKind?) {
+        guard let failure else { modelBreaker.recordSuccess(); return }
+        Task { await store.record(.warning, "ai", "On-device model: \(failure.rawValue); used the extractive summary") }
+        guard failure.countsTowardBreaker else { return }
+        let wasAllowed = modelBreaker.allows()
+        modelBreaker.recordFailure()
+        if wasAllowed && !modelBreaker.allows() {
+            Task { await store.record(.error, "ai", "Paused AI summaries for 10 minutes after repeated failures") }
+        }
     }
 
     // MARK: Evidence Mode, What Changed?, Catch Me Up
@@ -175,7 +304,7 @@ final class AppModel {
 
     func markSeen(_ story: Story) {
         library.seen[story.id] = SeenVersion(story: story, articles: articles(of: story), at: Date())
-        Task { await store.saveLibrary(library) }
+        saveLibrary()
     }
 
     func whatChanged(_ story: Story) -> StoryDelta? {
@@ -196,7 +325,7 @@ final class AppModel {
         library.profile.record(signal, story: story)
         library.seenStoryIDs.insert(story.id)
         if case .read(let s) = signal { library.readingStyle.record(dwellSeconds: s, expanded: false, at: Date()) }
-        Task { await store.saveLibrary(library) }
+        saveLibrary()
     }
 
     func isBookmarked(_ story: Story) -> Bool { library.bookmarks.contains { $0.storyID == story.id } }
@@ -208,13 +337,13 @@ final class AppModel {
             library.bookmarks.insert(.init(storyID: story.id, headline: story.representativeTitle, url: a.url, savedAt: Date()), at: 0)
             record(.bookmarked, for: story)
         }
-        Task { await store.saveLibrary(library) }
+        saveLibrary()
     }
 
     func addToReadLater(_ story: Story) {
         guard !library.readLater.contains(story.id) else { return }
         library.readLater.append(story.id)
-        Task { await store.saveLibrary(library) }
+        saveLibrary()
     }
 
     func completeOnboarding(topics: Set<Topic>, countries: [String]) {
@@ -222,10 +351,35 @@ final class AppModel {
         library.prefs.homeCountries = countries
         library.onboarded = true
         rerank()
-        Task { await store.saveLibrary(library) }
+        saveLibrary()
+    }
+
+    // MARK: Persistence and recovery
+
+    func saveLibrary() {
+        libraryGeneration += 1
+        let copy = library
+        let generation = libraryGeneration
+        Task { await store.saveLibrary(copy, generation: generation) }
+    }
+
+    /// Called when the app goes to the background: settings changed through bindings are saved,
+    /// growth is trimmed, and the launch is marked clean.
+    func persistNow() async {
+        let liveStories = Set(stories.map(\.id))
+        library.seen = RetentionPolicy.prune(seen: library.seen, now: Date())
+        library.assistantAudit = RetentionPolicy.prune(audit: library.assistantAudit)
+        library.seenStoryIDs = RetentionPolicy.prune(seenStoryIDs: library.seenStoryIDs, liveStoryIDs: liveStories)
+        libraryGeneration += 1
+        await store.saveLibrary(library, generation: libraryGeneration)
+        await persist()
+        LaunchRecorder.markStable()
     }
 
     private func persist() async {
+        guard recovery < .safeMode else { return }      // safe mode never writes the cache it skipped
+        summaries = RetentionPolicy.prune(summaries: summaries, liveStoryIDs: Set(stories.map(\.id)))
+        await fetcher.forget(except: Set(activeFeeds.map(\.id)))
         var s = LocalStore.Snapshot()
         s.articles = Array(articles.values)
         s.stories = stories
@@ -233,6 +387,46 @@ final class AppModel {
         s.feedHealth = await fetcher.health
         await store.saveSnapshot(s)
     }
+
+    /// Memory warning: drop what can be rebuilt. Summaries for the top of the feed are kept.
+    func trimMemory() {
+        let keep = Set(ranked.prefix(30).map(\.story.id))
+        summaries = summaries.filter { keep.contains($0.value.storyID) }
+        Task { await ImageLoader.shared.purge() }
+    }
+
+    /// Settings > Data & privacy > "Clear cached news" (keeps bookmarks, settings and learning).
+    func clearCachedNews() async {
+        articles = [:]; stories = []; ranked = []; summaries = [:]
+        clusterer = StoryClusterer(embedder: NLSentenceEmbedder())
+        fetcher = FeedFetcher()
+        feedHealth = [:]
+        lastSuccessfulRefresh = nil
+        await store.saveSnapshot(LocalStore.Snapshot())
+        await store.record(.info, "storage", "Cached news cleared by the user")
+        await refresh(userInitiated: true)
+    }
+
+    /// Settings > Data & privacy > "Reset everything": memory and disk, then back to onboarding.
+    func eraseEverything() async {
+        await store.eraseAll()
+        articles = [:]; stories = []; ranked = []; summaries = [:]
+        clusterer = StoryClusterer(embedder: NLSentenceEmbedder())
+        fetcher = FeedFetcher()
+        feedHealth = [:]
+        lastSuccessfulRefresh = nil
+        library = LocalStore.Library()
+        await store.allowSavesAfterErase()
+    }
+
+    func resumeFeed(_ id: String) async {
+        await fetcher.resume(id)
+        feedHealth = await fetcher.health
+        await refresh(userInitiated: true)
+    }
+
+    /// Feed links are untrusted: only http(s), no hidden credentials, upgraded to https.
+    func safeURL(_ url: URL) -> URL? { LinkSafety.upgraded(url) }
 }
 
 struct FeedCatalogue: Codable {

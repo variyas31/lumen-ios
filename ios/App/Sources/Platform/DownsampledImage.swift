@@ -1,6 +1,7 @@
 import SwiftUI
 import ImageIO
 import UIKit
+import LumenCore
 
 /// Memory-safe remote image. Decodes at display size with ImageIO (a 24 MP press photo decoded at
 /// full size is ~96 MB and gets the app killed on real devices - Breef lesson #5), caches decoded
@@ -48,18 +49,35 @@ actor ImageLoader {
         memory.totalCostLimit = 60 << 20
     }
 
+    /// Hosts that failed recently are skipped for a while instead of re-requested by every card.
+    private var failedHosts: [String: Date] = [:]
+
+    func purge() {
+        memory.removeAllObjects()
+        failedHosts = [:]
+    }
+
     func load(_ url: URL, maxPixel: CGFloat) async -> UIImage? {
         let key = url as NSURL
         if let hit = memory.object(forKey: key) { return hit }
-        guard let result = try? await session.data(from: url) else { return nil }
+        // Image URLs come from feeds: https only, never local files or other schemes.
+        guard let safe = LinkSafety.upgraded(url), let host = safe.host else { return nil }
+        if let until = failedHosts[host], until > Date() { return nil }
+        // Bound the decode size: never ask ImageIO for more than ~2,400 px (a full-width Duo image).
+        let pixels = min(max(maxPixel, 100), 2_400)
+        guard let result = try? await session.data(from: safe) else {
+            failedHosts[host] = Date().addingTimeInterval(300)
+            return nil
+        }
         let (data, response) = result
         guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? false,
-              data.count < 25 << 20 else { return nil }
+              data.count < 25 << 20,
+              (response.mimeType ?? "image/").hasPrefix("image/") else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixel,
+            kCGImageSourceThumbnailMaxPixelSize: pixels,
         ]
         guard let src = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, options as CFDictionary) else { return nil }

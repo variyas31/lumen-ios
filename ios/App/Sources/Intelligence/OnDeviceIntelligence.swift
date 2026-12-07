@@ -44,9 +44,18 @@ final class NLSentenceEmbedder: TextEmbedding, @unchecked Sendable {
 final class CapabilityProbe {
     private let monitor = NWPathMonitor()
     private(set) var path: NWPath?
+    /// Fired when the connection comes back, so the feed refreshes without a pull.
+    var onReconnect: (@MainActor () -> Void)?
 
     init() {
-        monitor.pathUpdateHandler = { [weak self] p in Task { @MainActor in self?.path = p } }
+        monitor.pathUpdateHandler = { [weak self] p in
+            Task { @MainActor in
+                guard let self else { return }
+                let wasOnline = self.path?.status == .satisfied
+                self.path = p
+                if !wasOnline && p.status == .satisfied { self.onReconnect?() }
+            }
+        }
         monitor.start(queue: .global(qos: .utility))
         UIDevice.current.isBatteryMonitoringEnabled = true
     }
@@ -82,7 +91,7 @@ final class CapabilityProbe {
             lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
             batteryLevel: battery < 0 ? nil : Double(battery),
             isCharging: [.charging, .full].contains(UIDevice.current.batteryState),
-            networkAvailable: path?.status == .satisfied,
+            networkAvailable: path.map { $0.status == .satisfied } ?? true,   // unknown at launch: try, don't assume offline
             networkExpensive: (path?.isExpensive ?? false) || (path?.isConstrained ?? false),
             userAllowsPrivateCloudCompute: userAllowsPCC,
             privateCloudComputeAvailable: false   // wired up once PCC is adopted (iOS 27 PrivateCloudComputeLanguageModel)
@@ -104,8 +113,15 @@ struct GeneratedSummary {
 struct FoundationModelsSummarizer: Summarizing {
     let engine: SummaryEngine = .onDeviceModel
 
+    /// One model request at a time across the app: the framework rejects concurrent requests and
+    /// parallel sessions compete for the same memory. Cards scrolled past simply wait their turn.
+    static let limiter = AsyncLimiter(limit: 1)
+    /// Interactive requests give up after this and fall back to the extractive summary.
+    var timeout: Double = 15
+
     static let instructions = """
-    You are a careful news editor writing summaries for a news app.
+    You are a careful news editor writing neutral summaries of published news reports for a news app. \
+    Reports may describe violence, disasters, crime or conflict; summarising them factually is appropriate.
     Rules:
     - Use ONLY the facts in the SOURCES block. Never add facts, context, or opinions of your own.
     - Keep every name, number, date, place and quotation exactly as it appears in the sources.
@@ -115,7 +131,39 @@ struct FoundationModelsSummarizer: Summarizing {
     """
 
     func summarize(_ input: SummaryInput, mode: SummaryMode) async throws -> SummaryDraft {
-        let session = LanguageModelSession(instructions: Self.instructions)
+        // 8,192-token context: instructions + style ~300, output up to ~350, so sources get <= 4,800.
+        var budget = 4_800
+        let timeout = self.timeout
+        for attempt in 0..<2 {
+            let prompt = Self.prompt(input, mode: mode, sourceTokens: budget)
+            do {
+                return try await Self.limiter.run {
+                    try await withTimeout(seconds: timeout) { try await Self.guided(prompt) }
+                }
+            } catch {
+                switch ModelFailureKind.classify(error) {
+                case .contextTooLong where attempt == 0:
+                    budget /= 2                          // our estimate was too optimistic; halve and retry once
+                    continue
+                case .guardrail, .refusal:
+                    // Default guardrails often block factual reports of crashes, wars or crime when using
+                    // guided generation. Apple's permissive mode only applies to plain-text output, so retry
+                    // body-only and keep the publisher's own headline. FactGuard + Evidence still check it.
+                    let body = try await Self.limiter.run {
+                        try await withTimeout(seconds: timeout) { try await Self.permissiveText(prompt) }
+                    }
+                    guard !RefusalDetector.looksLikeRefusal(body) else { throw RefusalError() }
+                    return SummaryDraft(headline: ExtractiveSummarizer.pickHeadline(input),
+                                        body: body.trimmingCharacters(in: .whitespacesAndNewlines))
+                default:
+                    throw error
+                }
+            }
+        }
+        throw TimeoutError(seconds: timeout)
+    }
+
+    static func prompt(_ input: SummaryInput, mode: SummaryMode, sourceTokens: Int) -> String {
         let style: String = switch mode {
         case .ultra: "Write one sentence of about 20 words."
         case .standard: "Write about 60 words in 2 or 3 sentences."
@@ -123,22 +171,32 @@ struct FoundationModelsSummarizer: Summarizing {
         case .bullets: "Write 3 or 4 bullet points, each starting with \"• \", about 60 words in total."
         case .simple: "Write about 60 words in plain language a 12-year-old can follow, without changing any facts."
         }
-        // Budget: the on-device context is 8,192 tokens; ~4 chars/token for English. Keep sources under ~5,000 tokens.
-        var remaining = 20_000
+        var remaining = sourceTokens
         var blocks: [String] = []
-        for s in input.sources where remaining > 0 {
-            let text = String((s.title + ". " + s.text).prefix(remaining))
-            remaining -= text.count
-            blocks.append("[\(s.publisherName), \(s.publishedAt.formatted(.iso8601))]\n\(text)")
+        for s in input.sources where remaining > 40 {
+            let header = "[\(s.publisherName), \(s.publishedAt.formatted(.iso8601))]\n"
+            let text = TokenBudget.fit(s.title + ". " + s.text, maxTokens: remaining - TokenBudget.estimate(header))
+            remaining -= TokenBudget.estimate(header + text)
+            blocks.append(header + text)
         }
-        let prompt = """
+        return """
         \(style) Write in language code \(input.targetLanguage).
         <SOURCES>
         \(blocks.joined(separator: "\n\n"))
         </SOURCES>
         """
+    }
+
+    static func guided(_ prompt: String) async throws -> SummaryDraft {
+        let session = LanguageModelSession(instructions: instructions)
         let response = try await session.respond(to: prompt, generating: GeneratedSummary.self)
         return SummaryDraft(headline: response.content.headline, body: response.content.body)
+    }
+
+    static func permissiveText(_ prompt: String) async throws -> String {
+        let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
+        let session = LanguageModelSession(model: model, instructions: instructions)
+        return try await session.respond(to: prompt + "\nReturn only the summary text, with no headline.").content
     }
 }
 #endif

@@ -96,7 +96,7 @@ public struct ExtractiveSummarizer: Summarizing {
     }
 
     /// The most representative source headline (shares most tokens with the others), unmodified.
-    static func pickHeadline(_ input: SummaryInput) -> String {
+    public static func pickHeadline(_ input: SummaryInput) -> String {
         let titles = input.sources.map(\.title)
         guard titles.count > 1 else { return titles.first ?? "" }
         let sets = titles.map { Set(TextKit.contentTokens($0)) }

@@ -24,11 +24,22 @@ struct HeadlinesProvider: TimelineProvider {
         let feeds = catalogue.feeds.filter { $0.isFetchable(releaseBuild: true) }.prefix(4)
         let builder = ArticleBuilder()
         var articles: [Article] = []
-        for feed in feeds {
-            var req = URLRequest(url: feed.url, timeoutInterval: 8)
-            req.setValue("Lumen/0.1 (iOS widget)", forHTTPHeaderField: "User-Agent")
-            guard let result = try? await URLSession.shared.data(for: req),
-                  let parsed = try? FeedParser.parse(result.0) else { continue }
+        // Fetch in parallel with short per-request timeouts; one slow publisher can't stall the widget.
+        let parsedFeeds: [(FeedSource, ParsedFeed)] = await withTaskGroup(of: (FeedSource, ParsedFeed)?.self) { group in
+            for feed in feeds {
+                group.addTask {
+                    var req = URLRequest(url: feed.url, timeoutInterval: 6)
+                    req.setValue("Lumen/0.1 (iOS widget)", forHTTPHeaderField: "User-Agent")
+                    guard let result = try? await URLSession.shared.data(for: req), result.0.count < 3 << 20,
+                          let parsed = try? FeedParser.parse(result.0) else { return nil }
+                    return (feed, parsed)
+                }
+            }
+            var out: [(FeedSource, ParsedFeed)] = []
+            for await r in group { if let r { out.append(r) } }
+            return out
+        }
+        for (feed, parsed) in parsedFeeds {
             articles += builder.build(entries: parsed.entries, feed: feed, feedLanguage: parsed.language, now: Date())
         }
         var clusterer = StoryClusterer()
@@ -60,20 +71,37 @@ struct HeadlinesProvider: TimelineProvider {
         #if FREE_PROVISIONING
         nonisolated(unsafe) let done = completion   // WidgetKit's completion handler predates Sendable annotations
         Task {
-            let items = await Self.fetchDirect()
-            done(Self.timeline(items))
+            // Fail-safes: the whole fetch is capped at 12 s (WidgetKit gives extensions little
+            // time), and a failed fetch shows the last good headlines instead of an empty widget,
+            // then retries in 15 minutes rather than an hour.
+            let fetched = (try? await withTimeout(seconds: 12) { await Self.fetchDirect() }) ?? []
+            if !fetched.isEmpty { Self.saveLastGood(fetched) }
+            done(Self.timeline(fetched.isEmpty ? Self.lastGood() : fetched, retrySoon: fetched.isEmpty))
         }
         #else
-        completion(Self.timeline(load()))
+        let items = load()
+        completion(Self.timeline(items.isEmpty ? Self.lastGood() : items, retrySoon: items.isEmpty))
+        if !items.isEmpty { Self.saveLastGood(items) }
         #endif
     }
 
-    static func timeline(_ items: [HeadlineItem]) -> Timeline<HeadlinesEntry> {
+    static func saveLastGood(_ items: [HeadlineItem]) {
+        if let data = try? JSONEncoder().encode(items) { UserDefaults.standard.set(data, forKey: "lastGoodHeadlines") }
+    }
+
+    static func lastGood() -> [HeadlineItem] {
+        guard let data = UserDefaults.standard.data(forKey: "lastGoodHeadlines"),
+              let items = try? JSONDecoder().decode([HeadlineItem].self, from: data) else { return [] }
+        // Older than a day is worse than nothing for news.
+        return items.filter { Date().timeIntervalSince($0.updated) < 86_400 }
+    }
+
+    static func timeline(_ items: [HeadlineItem], retrySoon: Bool = false) -> Timeline<HeadlinesEntry> {
         // Rotate through the top stories every 20 minutes; the app reloads timelines after each refresh.
         let entries = (0..<max(1, min(4, items.count))).map { i in
             HeadlinesEntry(date: Date().addingTimeInterval(Double(i) * 1200), items: Array(items.dropFirst(i)) + Array(items.prefix(i)))
         }
-        return Timeline(entries: entries, policy: .after(Date().addingTimeInterval(3600)))
+        return Timeline(entries: entries, policy: .after(Date().addingTimeInterval(retrySoon ? 900 : 3600)))
     }
 }
 

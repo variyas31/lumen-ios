@@ -1,18 +1,29 @@
 import Foundation
 import LumenCore
 
-/// On-device persistence. JSON snapshots written atomically in Application Support, with
-/// corrupt-file eviction (a lesson from Breef: one bad cache entry must never brick launch).
-/// The library (bookmarks, collections, follows) moves to SwiftData + CloudKit private database
-/// in Phase 4 when iCloud sync is added; the API below stays the same.
+/// On-device persistence (Application Support/Lumen).
+///
+/// Fail-safes:
+/// - Every write is verified, atomic, and keeps the previous good copy as `.bak` (SafeFileStore).
+/// - A corrupt file is quarantined and the backup restored; the app never crash-loops on bad data.
+/// - Tolerant decoding: an app update that adds, renames or retypes a field costs that one field,
+///   never the user's bookmarks or settings.
+/// - Ordered saves: an older library copy can never overwrite a newer one.
+/// - Low disk: when free space is under 150 MB the news cache isn't written (it can be rebuilt);
+///   the library always is (it's small and irreplaceable).
+/// - Bounded growth via RetentionPolicy before every save.
+///
+/// The library moves to SwiftData + CloudKit in Phase 4 when iCloud sync is added; this API stays.
 actor LocalStore {
     struct Snapshot: Codable, Sendable {
-        var schemaVersion = 1
+        var schemaVersion = 2
         var savedAt = Date()
         var articles: [Article] = []
         var stories: [Story] = []
         var summaries: [String: StorySummary] = [:]      // key: storyID|mode|lang
-        var feedHealth: [String: FeedFetcher.FeedHealth] = [:]
+        var feedHealth: [String: SourceHealth] = [:]
+
+        enum CodingKeys: String, CodingKey { case schemaVersion, savedAt, articles, stories, summaries, feedHealth }
     }
     struct Library: Codable, Sendable {
         var bookmarks: [Bookmark] = []
@@ -29,6 +40,11 @@ actor LocalStore {
         var lastSessionAt: Date?
         var myWorld = MyWorldLayout()
         var assistantAudit: [ActionAuditEntry] = []
+
+        enum CodingKeys: String, CodingKey {
+            case bookmarks, readLater, seenStoryIDs, profile, readingStyle, prefs, onboarded, userFeeds,
+                 aiMode, dna, seen, lastSessionAt, myWorld, assistantAudit
+        }
     }
     struct Bookmark: Codable, Sendable, Hashable, Identifiable {
         var id: String { storyID }
@@ -39,39 +55,173 @@ actor LocalStore {
         var collection: String?
     }
 
-    private let dir: URL
+    static let lowDiskThreshold: Int64 = 150 * 1024 * 1024
+
+    let directory: URL
+    private let files: SafeFileStore
+    private var lastLibraryGeneration = -1
+    private(set) var log: EventLog
+
     init(directory: URL? = nil) {
         let base = directory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        dir = base.appendingPathComponent("Lumen", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let dir = base.appendingPathComponent("Lumen", isDirectory: true)
+        let f = SafeFileStore(directory: dir)
+        self.directory = dir
+        self.files = f
+        self.log = f.load(EventLog.self, name: "events.json").value ?? EventLog()
     }
 
-    func loadSnapshot() -> Snapshot { load("snapshot.json") ?? Snapshot() }
-    func saveSnapshot(_ s: Snapshot) { save(s, "snapshot.json") }
-    func loadLibrary() -> Library { load("library.json") ?? Library() }
-    func saveLibrary(_ l: Library) { save(l, "library.json") }
+    // MARK: Load
 
-    /// Settings > Data & Privacy > Delete reading history / Reset everything.
-    func eraseAll() {
-        for name in ["snapshot.json", "library.json"] { try? FileManager.default.removeItem(at: dir.appendingPathComponent(name)) }
+    func loadSnapshot() -> Snapshot {
+        let (value, outcome) = files.load(Snapshot.self, name: "snapshot.json")
+        note(outcome, file: "news cache")
+        return value ?? Snapshot()
     }
 
-    private func load<T: Decodable>(_ name: String) -> T? {
-        let url = dir.appendingPathComponent(name)
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        do {
-            let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
-            return try decoder.decode(T.self, from: data)
-        } catch {
-            // Corrupt or from an incompatible version: move aside and start clean rather than crash-loop.
-            try? FileManager.default.moveItem(at: url, to: dir.appendingPathComponent(name + ".corrupt-\(Int(Date().timeIntervalSince1970))"))
-            return nil
+    func loadLibrary() -> Library {
+        let (value, outcome) = files.load(Library.self, name: "library.json")
+        note(outcome, file: "library")
+        return value ?? Library()
+    }
+
+    private func note(_ outcome: SafeFileStore.LoadOutcome, file: String) {
+        switch outcome {
+        case .loaded, .missing: break
+        case .recoveredFromBackup(let why): record(.warning, "storage", "\(file) was damaged (\(why)); restored the previous copy")
+        case .reset(let why): record(.error, "storage", "\(file) was damaged (\(why)) and no backup was usable; started fresh")
         }
     }
 
-    private func save<T: Encodable>(_ value: T, _ name: String) {
-        let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(value) else { return }
-        try? data.write(to: dir.appendingPathComponent(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    // MARK: Save
+
+    func saveSnapshot(_ s: Snapshot) {
+        if let free = freeSpace(), free < Self.lowDiskThreshold {
+            record(.warning, "storage", "Low storage (\(free / 1_048_576) MB free): skipped saving the news cache")
+            return
+        }
+        do {
+            try files.save(s, name: "snapshot.json")
+            excludeFromBackup("snapshot.json")
+        } catch {
+            record(.error, "storage", "Couldn't save news cache: \(error)")
+        }
+    }
+
+    /// - Parameter generation: increases with every change; stale copies are ignored.
+    func saveLibrary(_ l: Library, generation: Int) {
+        guard generation > lastLibraryGeneration else { return }
+        lastLibraryGeneration = generation
+        do { try files.save(l, name: "library.json") } catch {
+            record(.error, "storage", "Couldn't save your library: \(error)")
+        }
+    }
+
+    // MARK: Recovery
+
+    /// RecoveryLevel.resetCaches: drop rebuildable data, keep the library.
+    func quarantineCaches() {
+        files.remove(name: "snapshot.json")
+        record(.warning, "recovery", "Cleared the news cache after repeated unclean launches")
+    }
+
+    /// Settings > Data & privacy > Reset everything.
+    func eraseAll() {
+        for name in ["snapshot.json", "library.json", "events.json"] { files.remove(name: name) }
+        lastLibraryGeneration = Int.max - 1   // block in-flight saves of the old library
+        log = EventLog()
+    }
+
+    func allowSavesAfterErase() { lastLibraryGeneration = -1 }
+
+    // MARK: Diagnostics log
+
+    func record(_ level: EventLog.Level, _ area: String, _ message: String) {
+        log.record(level, area, message)
+        try? files.save(log, name: "events.json")
+    }
+
+    func clearLog() {
+        log = EventLog()
+        files.remove(name: "events.json")
+    }
+
+    // MARK: Disk
+
+    nonisolated func freeSpace() -> Int64? {
+        let values = try? directory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        return values?.volumeAvailableCapacityForImportantUsage
+    }
+
+    private func excludeFromBackup(_ name: String) {
+        var url = directory.appendingPathComponent(name)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
+    }
+}
+
+// MARK: - Tolerant decoding (defined in extensions so the memberwise `init()` defaults survive)
+
+extension LocalStore.Library {
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = LocalStore.Library()
+        self.init()
+        bookmarks = c.lenientArray(LocalStore.Bookmark.self, .bookmarks, default: d.bookmarks)
+        readLater = c.lenient([String].self, .readLater, default: d.readLater)
+        seenStoryIDs = c.lenient(Set<String>.self, .seenStoryIDs, default: d.seenStoryIDs)
+        profile = c.lenient(InterestProfile.self, .profile, default: d.profile)
+        readingStyle = c.lenient(ReadingStyleModel.self, .readingStyle, default: d.readingStyle)
+        prefs = c.lenient(FeedPreferences.self, .prefs, default: d.prefs)
+        onboarded = c.lenient(Bool.self, .onboarded, default: d.onboarded)
+        userFeeds = c.lenientArray(FeedSource.self, .userFeeds, default: d.userFeeds)
+        aiMode = c.lenient(AIMode.self, .aiMode, default: d.aiMode)
+        dna = c.lenient(NewsDNA.self, .dna, default: d.dna)
+        seen = c.lenientDictionary(SeenVersion.self, .seen, default: d.seen)
+        lastSessionAt = c.lenient(Date?.self, .lastSessionAt, default: nil)
+        myWorld = c.lenient(MyWorldLayout.self, .myWorld, default: d.myWorld)
+        assistantAudit = c.lenientArray(ActionAuditEntry.self, .assistantAudit, default: d.assistantAudit)
+    }
+}
+
+extension LocalStore.Snapshot {
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init()
+        schemaVersion = c.lenient(Int.self, .schemaVersion, default: 1)
+        savedAt = c.lenient(Date.self, .savedAt, default: .distantPast)
+        articles = c.lenientArray(Article.self, .articles, default: [])
+        stories = c.lenientArray(Story.self, .stories, default: [])
+        summaries = c.lenientDictionary(StorySummary.self, .summaries, default: [:])
+        // v1 stored health in a different shape; it is safely dropped (feeds are simply re-fetched).
+        feedHealth = c.lenientDictionary(SourceHealth.self, .feedHealth, default: [:])
+    }
+}
+
+// MARK: - Launch history: written synchronously before any risky work
+
+enum LaunchRecorder {
+    private static var store: SafeFileStore {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return SafeFileStore(directory: base.appendingPathComponent("Lumen", isDirectory: true))
+    }
+
+    static func begin(now: Date = Date()) -> RecoveryLevel {
+        var h = store.load(LaunchHistory.self, name: "launch.json").value ?? LaunchHistory()
+        let level = LaunchGuard.beginLaunch(&h, now: now)
+        _ = try? store.save(h, name: "launch.json")
+        return level
+    }
+
+    static func markStable(now: Date = Date()) {
+        var h = store.load(LaunchHistory.self, name: "launch.json").value ?? LaunchHistory()
+        guard h.unfinishedLaunches > 0 else { return }
+        LaunchGuard.markStable(&h, now: now)
+        _ = try? store.save(h, name: "launch.json")
+    }
+
+    static func history() -> LaunchHistory {
+        store.load(LaunchHistory.self, name: "launch.json").value ?? LaunchHistory()
     }
 }

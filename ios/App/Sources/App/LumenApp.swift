@@ -1,4 +1,7 @@
 import SwiftUI
+import UIKit
+import Combine
+import MetricKit
 import BackgroundTasks
 import AppIntents
 import WidgetKit
@@ -11,6 +14,12 @@ struct LumenApp: App {
     @State private var posture = PostureModel()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // Collects crash, hang and disk-write diagnostics from iOS into a local folder. Nothing is
+        // uploaded; the user can share them from Settings > Diagnostics.
+        DiagnosticsCollector.shared.start()
+    }
+
     static let refreshTaskID = "app.lumen.refresh"   // also listed in Info.plist BGTaskSchedulerPermittedIdentifiers
 
     var body: some Scene {
@@ -20,17 +29,29 @@ struct LumenApp: App {
                 .environment(posture)
                 .task { await model.launch() }
                 .onOpenURL { url in DeepLink.handle(url, model: model) }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+                    model.trimMemory()
+                }
         }
         .backgroundTask(.appRefresh(Self.refreshTaskID)) { [model] in
             // iOS decides when this runs (typically every 15-60+ minutes, based on usage). Honest limit:
             // without a push server there is no instant breaking-news alert.
+            // Fail-safe budget: iOS allows ~30 s and kills apps that overrun, which also lowers how
+            // often it grants future refreshes. Stop starting fetches after 22 s; the work checks
+            // for cancellation and saves what it has.
             Self.scheduleRefresh()
-            await model.refresh()
+            await model.refresh(background: true, budget: 22)
             await WidgetBridge.publish(model: model)
             await LocalAlerts.notifyFollowedUpdates(model: model)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { Self.scheduleRefresh(); Task { await WidgetBridge.publish(model: model) } }
+            if phase == .background {
+                Self.scheduleRefresh()
+                Task {
+                    await model.persistNow()           // saves settings changed via bindings, trims growth
+                    await WidgetBridge.publish(model: model)
+                }
+            }
         }
     }
 
@@ -44,7 +65,8 @@ struct LumenApp: App {
 enum DeepLink {
     /// lumen://story/<id>, lumen://rush
     @MainActor static func handle(_ url: URL, model: AppModel) {
-        guard url.scheme == "lumen" else { return }
+        // Only our own scheme and known routes; anything else is ignored rather than guessed at.
+        guard url.scheme == "lumen", ["story", "rush"].contains(url.host ?? ""), url.absoluteString.count < 512 else { return }
         // Routing state lives in HomeView; Phase 2 adds a Router object. For now, refresh ensures freshness.
         Task { await model.refresh() }
     }
@@ -78,9 +100,14 @@ enum WidgetBridge {
 enum LocalAlerts {
     @MainActor static func notifyFollowedUpdates(model: AppModel) async {
         let followed = model.library.prefs.followedStoryIDs
-        guard !followed.isEmpty else { return }
+        guard !followed.isEmpty, model.recovery == .normal else { return }
         let center = UNUserNotificationCenter.current()
-        for s in model.stories where followed.contains(s.id) && s.lastUpdatedAt > (model.lastRefresh ?? .distantPast).addingTimeInterval(-3600) {
+        // Fail-safe: at most 3 alerts per refresh, so a bug or a feed flood can never spam the user.
+        let updated = model.stories
+            .filter { followed.contains($0.id) && $0.lastUpdatedAt > (model.lastRefresh ?? .distantPast).addingTimeInterval(-3600) }
+            .sorted { $0.lastUpdatedAt > $1.lastUpdatedAt }
+            .prefix(3)
+        for s in updated {
             let content = UNMutableNotificationContent()
             content.title = "Update"
             content.body = s.representativeTitle

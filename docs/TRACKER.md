@@ -47,6 +47,14 @@ Legend: ✅ done and tested here · 🟡 written, not yet compiled (needs Xcode 
 | Free Apple ID build config + self-fetching widget fallback | 🟡 | ios/project.yml, Widgets/ |
 | Known issue: adding fields to `LocalStore.Library` makes old library.json undecodable (it is moved aside, not crashed on). Acceptable pre-release; SwiftData migration replaces it. | ⚠️ | |
 
+## Added 7 Dec: fail-safes (see docs/FAIL_SAFES.md)
+- [x] Crash-loop guard with safe mode; verified writes + backup + quarantine; tolerant decoding
+- [x] Offline/captive-portal aware feed health, Retry-After, pausing dead feeds, background budget
+- [x] AI timeouts, one-at-a-time limiter, guardrail/refusal fallback, script-aware context budget, circuit breaker
+- [x] Link/feed URL safety, notification cap, memory trim, widget last-good fallback
+- [x] Local diagnostics (event log + MetricKit) with user-initiated sharing
+- [x] Fixed: offline backoff blocked refresh after reconnect; first launch reported offline; settings not persisted; "delete history" re-saved
+
 ## Phase 2: make it real on device (next)
 - ⛔ Compile + fix on Xcode 27.1, run tests (needs your Mac; paste errors into the thread)
 - ⬜ Router object for deep links (lumen://story/id, lumen://rush) and two-pane selection

@@ -27,6 +27,7 @@ struct HomeView: View {
         AdaptiveContainer {
             VStack(spacing: 0) {
                 TabStrip(tabs: tabs, selection: $tab)
+                StatusBanner()
                 TabView(selection: $tab) {
                     ForEach(tabs) { t in
                         StoryPager(items: model.feed(for: t), onOpen: { detail = $0 })
