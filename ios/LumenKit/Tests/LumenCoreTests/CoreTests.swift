@@ -389,7 +389,7 @@ let openFeed = FeedSource(id: "f1", publisherID: "fixture-bank", url: URL(string
         #expect(tl[0].alsoReportedBy == ["p2"])
         #expect(tl[1].newFigures == ["62"])
         #expect(tl[1].claim == .confirmed, "attributed to officials")
-        #expect(tl.allSatisfy(\.isMilestone))
+        #expect(tl.allSatisfy { $0.isMilestone })
         #expect(tl.map(\.time) == tl.map(\.time).sorted())
     }
 
