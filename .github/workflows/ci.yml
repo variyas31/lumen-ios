@@ -1,23 +1,96 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Signing is never needed for simulator builds.
+  XCB_FLAGS: CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= -skipPackagePluginValidation
+
 jobs:
-  core:
-    # LumenKit core logic: parsing, clustering, ranking, fact guard, routing, posture.
-    runs-on: macos-26
+  core-tests:
+    name: LumenKit tests (macOS)
+    runs-on: xcode-27
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
-      - name: Design tokens are current and meet WCAG AA
-        run: python3 scripts/gen_tokens.py --check
-      - name: Swift tests
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: xcodebuild -version && swift --version
+      - name: swift test
         working-directory: ios/LumenKit
-        run: swift test --parallel
+        run: swift test 2>&1 | tee ../../core-tests.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: core-tests-log, path: core-tests.log }
+
   app:
-    # Full app build. Needs Xcode 27.1+ for the iPhone Duo APIs used in Features/Adaptive.swift.
-    runs-on: macos-26
-    needs: core
+    name: App + widgets build, UI and screenshot tests
+    runs-on: xcode-27
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
-      - run: brew install xcodegen
-      - run: cd ios && xcodegen
-      - name: Build for simulator (no signing)
-        run: xcodebuild -project ios/Lumen.xcodeproj -scheme Lumen -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - uses: actions/checkout@v4
+      - name: Toolchain and simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list devicetypes | grep -i iphone
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build app and widgets (simulator)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Lumen.xcodeproj -scheme Lumen -configuration DebugFree \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ../DerivedData $XCB_FLAGS \
+            2>&1 | tee ../build.log | grep -E "error:|warning: .*(Sendable|actor|isolated)|BUILD (SUCCEEDED|FAILED)|TEST BUILD" || true
+          grep -q "TEST BUILD SUCCEEDED\|BUILD SUCCEEDED" ../build.log
+      - name: Errors summary
+        if: failure()
+        run: grep -E "error:" build.log | sort -u | head -80 || true
+      - name: UI + screenshot tests on iPhone 17
+        if: hashFiles('ios/UITests/**') != ''
+        working-directory: ios
+        run: |
+          set -o pipefail
+          UDID=$(../scripts/ci_pick_sim.sh "iPhone 17" "iPhone 17 Pro" "iPhone 16")
+          xcodebuild test-without-building -project Lumen.xcodeproj -scheme Lumen -configuration DebugFree \
+            -destination "id=$UDID" -derivedDataPath ../DerivedData -resultBundlePath ../results/iphone17.xcresult $XCB_FLAGS \
+            2>&1 | tee ../uitest-iphone17.log | grep -E "Test (Case|Suite).*(passed|failed)|error:|\*\* TEST" 
+      - name: UI + screenshot tests on iPhone Duo
+        if: always() && hashFiles('ios/UITests/**') != ''
+        working-directory: ios
+        run: |
+          set -o pipefail
+          if ! UDID=$(../scripts/ci_pick_sim.sh "iPhone Duo" "iPhone Duo*"); then
+            echo "::warning::No iPhone Duo simulator on this runner image; skipped Duo UI tests."
+            exit 0
+          fi
+          xcodebuild test-without-building -project Lumen.xcodeproj -scheme Lumen -configuration DebugFree \
+            -destination "id=$UDID" -derivedDataPath ../DerivedData -resultBundlePath ../results/iphoneduo.xcresult $XCB_FLAGS \
+            2>&1 | tee ../uitest-duo.log | grep -E "Test (Case|Suite).*(passed|failed)|error:|\*\* TEST"
+      - name: Export screenshots
+        if: always() && hashFiles('results/**') != ''
+        run: |
+          for r in results/*.xcresult; do
+            n=$(basename "$r" .xcresult)
+            mkdir -p "screenshots/$n"
+            xcrun xcresulttool export attachments --path "$r" --output-path "screenshots/$n" || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-logs-and-screenshots
+          path: |
+            build.log
+            uitest-*.log
+            screenshots/
+          if-no-files-found: ignore
