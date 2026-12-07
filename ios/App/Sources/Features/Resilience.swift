@@ -46,18 +46,18 @@ struct DiagnosticsView: View {
     var body: some View {
         List {
             Section("Status") {
-                LabeledContent("Recovery", value: recoveryText)
+                LabeledContent("Status", value: recoveryText)
                 if model.recovery > .normal {
                     Button("Leave safe mode") { model.leaveSafeMode() }
                 }
-                LabeledContent("AI summaries", value: model.modelBreaker.allows() ? "Working" : "Paused after errors (retries in 10 min)")
+                LabeledContent("Smart summaries", value: model.modelBreaker.allows() ? "Working" : "Resting after errors, back in 10 minutes")
                 if let r = model.lastRefresh {
                     LabeledContent("Last successful update") { Text(r, format: .relative(presentation: .named)) }
                 }
                 if let free = model.store.freeSpace() {
                     LabeledContent("Free storage", value: ByteCountFormatter.string(fromByteCount: free, countStyle: .file))
                 }
-                LabeledContent("Crash and hang reports", value: "\(DiagnosticsCollector.shared.reportCount())")
+                LabeledContent("Crash reports", value: "\(DiagnosticsCollector.shared.reportCount())")
             }
 
             let problems = model.activeFeeds.compactMap { f -> FeedProblem? in
@@ -79,7 +79,7 @@ struct DiagnosticsView: View {
                     }
                 }
             } header: { Text("Sources") } footer: {
-                Text("Failing sources are retried less often (up to every 6 hours). Removed or blocked feeds are paused until you try again.")
+                Text("Lumen checks struggling outlets less often (at most every 6 hours). Outlets that removed or blocked their feed are paused until you try again.")
             }
 
             Section("Recent events") {
@@ -95,11 +95,11 @@ struct DiagnosticsView: View {
 
             Section {
                 if let exportURL {
-                    ShareLink("Share diagnostics", item: exportURL)
+                    ShareLink("Share report", item: exportURL)
                 } else {
-                    Button("Prepare diagnostics to share") { Task { exportURL = await prepareExport() } }
+                    Button("Prepare a report to share") { Task { exportURL = await prepareExport() } }
                 }
-                Button("Clear diagnostics", role: .destructive) {
+                Button("Clear this log", role: .destructive) {
                     Task {
                         await model.store.clearLog()
                         DiagnosticsCollector.shared.clear()
@@ -108,19 +108,19 @@ struct DiagnosticsView: View {
                     }
                 }
             } footer: {
-                Text("Diagnostics contain error messages, source names and device state. They never contain what you read, saved or asked.")
+                Text("This report has error messages, outlet names and phone status. It never includes what you read, saved or asked.")
             }
         }
-        .navigationTitle("Diagnostics")
+        .navigationTitle("Troubleshooting")
         .task { events = await model.store.log.events }
     }
 
     private var recoveryText: String {
         switch model.recovery {
-        case .normal: "Normal"
-        case .reducedAI: "AI paused for this session"
+        case .normal: "All good"
+        case .reducedAI: "Summaries paused until you reopen Lumen"
         case .safeMode: "Safe mode"
-        case .resetCaches: "Recovered (cache cleared)"
+        case .resetCaches: "Recovered (downloaded news cleared)"
         }
     }
 

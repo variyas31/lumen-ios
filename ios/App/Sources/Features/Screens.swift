@@ -2,26 +2,30 @@ import SwiftUI
 import LumenCore
 import LumenDesign
 
-// MARK: - Root: five destinations (Home, Discover, Ask, Saved, You)
+// MARK: - Root: Breef's five places (Feed, Explore, Finance, Saved, Settings)
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @State private var tab = 0
     var body: some View {
         Group {
             if !model.library.onboarded {
                 OnboardingView()
             } else {
-                TabView {
-                    Tab("Home", systemImage: "newspaper") { HomeView() }
-                    Tab("Discover", systemImage: "globe.americas") { NavigationStack { DiscoverView() } }
-                    Tab("Ask", systemImage: "apple.intelligence") { NavigationStack { AskView() } }
-                    Tab("Saved", systemImage: "bookmark") { NavigationStack { SavedView() } }
-                    Tab("You", systemImage: "person.crop.circle") { NavigationStack { SettingsView() } }
+                TabView(selection: $tab) {
+                    Tab("Feed", systemImage: "newspaper", value: 0) { HomeView() }
+                    Tab("Explore", systemImage: "magnifyingglass", value: 1) { NavigationStack { ExploreView() } }
+                    Tab("Finance", systemImage: "chart.line.uptrend.xyaxis", value: 2) { NavigationStack { FinanceView() } }
+                    Tab("Saved", systemImage: "bookmark", value: 3) { NavigationStack { SavedView() } }
+                        .badge(model.library.readLater.count)
+                    Tab("Settings", systemImage: "gearshape", value: 4) { NavigationStack { SettingsView() } }
                 }
                 .tabBarMinimizeBehavior(.onScrollDown)
+                .onChange(of: tab) { Haptics.selection() }
             }
         }
         .tint(Theme.accent)
+        .modifier(AppearanceModifier())
     }
 }
 
@@ -31,37 +35,49 @@ struct OnboardingView: View {
     @Environment(AppModel.self) private var model
     @State private var topics: Set<Topic> = []
     @State private var countries: Set<String> = [Locale.current.region?.identifier ?? "US"]
-    let markets = ["US", "GB", "AU", "IN", "CA", "NZ", "SG", "DE", "FR", "IE"]
+    @State private var name = ""
+    @State private var city = ""
+    let markets = ["US", "GB", "AU", "IN", "CA", "NZ", "SG", "DE", "FR", "IE", "ZA", "AE"]
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Space.xxl) {
+                    Image("Wordmark").resizable().scaledToFit().frame(height: 36).accessibilityLabel("Lumen")
                     Text("Your news, understood in a minute.").textStyle(Tokens.Typography.display)
                     Text("Everything is learned and kept on this iPhone. Nothing about what you read is sent to us.")
                         .textStyle(Tokens.Typography.body).foregroundStyle(Theme.inkSecondary)
+                    TextField("Your first name (optional)", text: $name).textFieldStyle(.roundedBorder).textContentType(.givenName)
                     Text("What do you care about?").textStyle(Tokens.Typography.headlineSm)
+                    Text("Pick at least one. These become feeds along the top. You can change them any time in Settings.")
+                        .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkSecondary)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: Tokens.Space.md)], spacing: Tokens.Space.md) {
                         ForEach(Topic.allCases.filter { $0 != .local }, id: \.self) { t in
                             let on = topics.contains(t)
                             Button { if on { topics.remove(t) } else { topics.insert(t) } } label: {
-                                Text(t.rawValue.capitalized).textStyle(Tokens.Typography.label)
+                                Text(t.displayName).textStyle(Tokens.Typography.label)
                                     .frame(maxWidth: .infinity, minHeight: 56)
                                     .foregroundStyle(on ? .white : Theme.ink)
                                     .background(on ? Theme.topic(t) : Theme.surface, in: .rect(cornerRadius: Tokens.Radius.md))
                             }
                             .accessibilityAddTraits(on ? .isSelected : [])
-                            .sensoryFeedback(.selection, trigger: on)
+                            .simultaneousGesture(TapGesture().onEnded { Haptics.selection() })
                         }
                     }
-                    Text("Your editions").textStyle(Tokens.Typography.headlineSm)
+                    Text("Where are you?").textStyle(Tokens.Typography.headlineSm)
+                    Text("Your first choice is your National feed.").textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkSecondary)
                     FlowChips(items: markets, selected: $countries) { Locale.current.localizedString(forRegionCode: $0) ?? $0 }
+                    TextField("Your city, for Local news (optional)", text: $city).textFieldStyle(.roundedBorder).textContentType(.addressCity)
                 }
                 .padding(Tokens.Space.xl)
             }
             .safeAreaInset(edge: .bottom) {
                 Button {
-                    model.completeOnboarding(topics: topics, countries: Array(countries))
+                    Haptics.success()
+                    model.library.settings.displayName = name.trimmingCharacters(in: .whitespaces)
+                    model.library.settings.city = city.trimmingCharacters(in: .whitespaces)
+                    let ordered = ([Locale.current.region?.identifier].compactMap { $0 }.filter(countries.contains)) + countries.sorted().filter { $0 != Locale.current.region?.identifier }
+                    model.completeOnboarding(topics: topics, countries: ordered)
                 } label: { Text("Start reading").frame(maxWidth: .infinity) }
                     .buttonStyle(.glassProminent).controlSize(.extraLarge).padding(Tokens.Space.xl)
                     .disabled(topics.count < 1)
@@ -90,69 +106,178 @@ struct FlowChips: View {
     }
 }
 
-// MARK: - Discover: countries, topics, finance
+// MARK: - Explore: search, ask, catch up, topics, developing stories, countries
 
-struct DiscoverView: View {
+struct ExploreView: View {
     @Environment(AppModel.self) private var model
+    @State private var query = ""
+    @State private var detail: Story?
+    @State private var showCatchUp = false
+
     var body: some View {
         List {
-            Section("Finance") { NavigationLink("Markets & business news") { FinanceView() } }
-            Section("By country (story counts, last 72 h)") {
-                let counts = Dictionary(grouping: model.stories.flatMap { $0.countryCodes }, by: { $0 }).mapValues(\.count)
-                ForEach(Array(counts.sorted { $0.value > $1.value }.prefix(20)), id: \.key) { entry in
-                    LabeledContent(Locale.current.localizedString(forRegionCode: entry.key) ?? entry.key, value: "\(entry.value)")
+            if !query.isEmpty {
+                let results = model.search(query)
+                Section(results.isEmpty ? "No stories match" : "\(results.count) stories") {
+                    ForEach(results.prefix(40), id: \.story.id) { r in storyRow(r.story) }
                 }
-            }
-            Section("Topics") {
-                ForEach(Topic.allCases, id: \.self) { t in
-                    LabeledContent(t.rawValue.capitalized, value: "\(model.stories.filter { $0.topics.contains(t) }.count)")
+                Section {
+                    NavigationLink { AskView(initialQuestion: query) } label: {
+                        Label("Ask about \u{201C}\(query)\u{201D}", systemImage: "sparkles")
+                    }
+                } footer: { Text("Answers only use stories already on your iPhone, with links to each outlet.") }
+            } else {
+                Section {
+                    Button { Haptics.tap(); showCatchUp = true } label: {
+                        Label("Catch me up", systemImage: "bolt.fill")
+                    }
+                    NavigationLink { AskView() } label: { Label("Ask about the news", systemImage: "sparkles") }
+                }
+                let developing = model.ranked.filter { $0.story.sourceCount >= 3 }.prefix(8)
+                if !developing.isEmpty {
+                    Section("Developing stories") {
+                        ForEach(Array(developing), id: \.story.id) { r in
+                            Button { detail = r.story } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(r.story.representativeTitle).textStyle(Tokens.Typography.body).foregroundStyle(Theme.ink)
+                                    Text("\(r.story.sourceCount) updates · timeline inside").textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
+                                }
+                            }
+                            .swipeActions { Button { model.toggleFollow(r.story) } label: { Label("Follow", systemImage: "bell") }.tint(Theme.accent) }
+                        }
+                    }
+                }
+                Section("Topics") {
+                    ForEach(Topic.allCases.filter { $0 != .local }, id: \.self) { t in
+                        let following = model.library.prefs.followedTopics.contains(t.rawValue)
+                        NavigationLink { StoryList(title: t.displayName, items: model.feed(.topic(t))) } label: {
+                            LabeledContent(t.displayName, value: "\(model.feed(.topic(t)).count)")
+                        }
+                        .swipeActions {
+                            Button {
+                                Haptics.tap()
+                                if following { model.library.prefs.followedTopics.remove(t.rawValue) } else { model.library.prefs.followedTopics.insert(t.rawValue) }
+                                model.saveLibrary(); model.rerank()
+                            } label: { Label(following ? "Unfollow" : "Follow", systemImage: following ? "minus" : "plus") }
+                                .tint(following ? .gray : Theme.accent)
+                        }
+                    }
+                }
+                Section("Around the world") {
+                    let counts = Dictionary(grouping: model.stories.flatMap { $0.countryCodes }, by: { $0 }).mapValues(\.count)
+                    ForEach(Array(counts.sorted { $0.value > $1.value }.prefix(20)), id: \.key) { entry in
+                        let name = Locale.current.localizedString(forRegionCode: entry.key) ?? entry.key
+                        NavigationLink {
+                            StoryList(title: name, items: model.ranked.filter { $0.story.countryCodes.contains(entry.key) })
+                        } label: { LabeledContent(name, value: "\(entry.value)") }
+                    }
                 }
             }
         }
-        .navigationTitle("Discover")
+        .searchable(text: $query, prompt: "Search stories, people, places")
+        .navigationTitle("Explore")
+        .sheet(item: $detail) { StoryDetailView(story: $0) }
+        .fullScreenCover(isPresented: $showCatchUp) { RushView() }
+    }
+
+    func storyRow(_ s: Story) -> some View {
+        Button { detail = s } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(s.representativeTitle).textStyle(Tokens.Typography.body).foregroundStyle(Theme.ink)
+                Text(s.lastUpdatedAt, format: .relative(presentation: .named)).textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
+            }
+        }
+    }
+}
+
+/// A simple list of stories (a topic, a country), each opening the full story.
+struct StoryList: View {
+    @Environment(AppModel.self) private var model
+    let title: String
+    let items: [RankedStory]
+    @State private var detail: Story?
+    var body: some View {
+        List(items.prefix(60), id: \.story.id) { r in
+            Button { detail = r.story } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(r.story.representativeTitle).textStyle(Tokens.Typography.body).foregroundStyle(Theme.ink)
+                    Text("\(r.story.publisherCount) outlet\(r.story.publisherCount == 1 ? "" : "s") · \(r.story.lastUpdatedAt.formatted(.relative(presentation: .named)))")
+                        .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
+                }
+            }
+            .swipeActions(edge: .leading) { Button { Haptics.success(); model.toggleBookmark(r.story) } label: { Label("Save", systemImage: "bookmark") }.tint(Theme.accent) }
+            .swipeActions(edge: .trailing) { Button { Haptics.tap(); model.addToReadLater(r.story) } label: { Label("Later", systemImage: "clock") }.tint(.orange) }
+        }
+        .overlay { if items.isEmpty { ContentUnavailableView("No stories yet", systemImage: "tray") } }
+        .navigationTitle(title)
+        .sheet(item: $detail) { StoryDetailView(story: $0) }
     }
 }
 
 struct FinanceView: View {
     @Environment(AppModel.self) private var model
+    @State private var detail: Story?
     var body: some View {
         List {
             Section {
-                Label("Live prices need a licensed market-data source. Business and economy news below is fully available.",
-                      systemImage: "chart.line.uptrend.xyaxis")
+                Label("Business and economy news from your sources. Live share prices need a paid data licence, so they're not shown yet.",
+                      systemImage: "info.circle")
                     .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkSecondary)
             }
-            Section("Business & economy") {
-                ForEach(model.feed(for: .finance), id: \.story.id) { item in
-                    Text(item.story.representativeTitle).textStyle(Tokens.Typography.body)
+            let items = model.financeStories
+            Section(items.isEmpty ? "No business stories yet" : "Business & economy") {
+                ForEach(items, id: \.story.id) { item in
+                    Button { detail = item.story } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(item.story.representativeTitle).textStyle(Tokens.Typography.body).foregroundStyle(Theme.ink)
+                            Text("\(item.story.publisherCount) outlet\(item.story.publisherCount == 1 ? "" : "s") · \(item.story.lastUpdatedAt.formatted(.relative(presentation: .named)))")
+                                .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
+                        }
+                    }
+                    .swipeActions(edge: .leading) { Button { model.toggleBookmark(item.story) } label: { Label("Save", systemImage: "bookmark") }.tint(Theme.accent) }
                 }
             }
         }
+        .refreshable { await model.refresh(userInitiated: true) }
         .navigationTitle("Finance")
+        .sheet(item: $detail) { StoryDetailView(story: $0) }
     }
 }
 
-// MARK: - Ask (on-device companion)
+// MARK: - Ask (answers only from stories on this iPhone)
 
 struct AskView: View {
     @Environment(AppModel.self) private var model
+    var initialQuestion = ""
     @State private var question = ""
     @State private var answer: String?
+    @State private var thinking = false
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.lg) {
-            if let answer { ScrollView { Text(answer).textStyle(Tokens.Typography.body) } }
+            if thinking { ProgressView("Reading the stories on your iPhone…") }
+            else if let answer { ScrollView { Text(answer).textStyle(Tokens.Typography.body).textSelection(.enabled) } }
             else {
-                Text("Ask about today's news. Answers come only from stories on your iPhone, with sources.")
+                Text("Ask anything about today's news. Answers only use stories already on your iPhone, and list every outlet used.")
                     .textStyle(Tokens.Typography.body).foregroundStyle(Theme.inkSecondary)
+                ForEach(["What happened today?", "What's new in tech?", "Explain the biggest story simply"], id: \.self) { q in
+                    Button(q) { question = q; ask() }.buttonStyle(.glass)
+                }
             }
             Spacer()
-            HStack {
-                TextField("What happened today?", text: $question).textFieldStyle(.roundedBorder).submitLabel(.send)
-                    .onSubmit { Task { answer = await Companion.answer(question, model: model) } }
-            }
+            TextField("Ask a question", text: $question).textFieldStyle(.roundedBorder).submitLabel(.send)
+                .onSubmit { ask() }
         }
         .padding(Tokens.Space.xl)
         .navigationTitle("Ask")
+        .onAppear { if !initialQuestion.isEmpty && answer == nil { question = initialQuestion; ask() } }
+    }
+
+    func ask() {
+        let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty, !thinking else { return }
+        thinking = true
+        Haptics.tap()
+        Task { answer = await Companion.answer(q, model: model); thinking = false; Haptics.success() }
     }
 }
 
@@ -160,166 +285,55 @@ struct AskView: View {
 
 struct SavedView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openURL) private var openURL
+    @State private var detail: Story?
+    @State private var link: URL?
     var body: some View {
         List {
-            Section("Read later") {
-                ForEach(model.library.readLater, id: \.self) { id in
-                    if let s = model.stories.first(where: { $0.id == id }) { Text(s.representativeTitle) }
-                }
-            }
-            Section("Bookmarks") {
-                ForEach(model.library.bookmarks) { b in
-                    Button(b.headline) { if let u = model.safeURL(b.url) { openURL(u) } }
-                }
-            }
-        }
-        .overlay { if model.library.bookmarks.isEmpty && model.library.readLater.isEmpty {
-            ContentUnavailableView("Nothing saved yet", systemImage: "bookmark", description: Text("Swipe right in Rush or tap the bookmark on any story."))
-        } }
-        .navigationTitle("Saved")
-    }
-}
-
-// MARK: - Settings (controls that change behaviour immediately)
-
-struct SettingsView: View {
-    @Environment(AppModel.self) private var model
-    @State private var confirmReset = false
-    var body: some View {
-        @Bindable var m = model
-        Form {
-            Section("Personalisation") {
-                Toggle("Learn from my reading", isOn: Binding(get: { !m.library.profile.isPaused },
-                                                             set: { m.library.profile.isPaused = !$0; m.rerank() }))
-                LabeledContent("Local vs world") {
-                    Slider(value: $m.library.prefs.localVsWorld, in: 0...1) { Text("Local vs world") }
-                        .onChange(of: m.library.prefs.localVsWorld) { m.rerank() }
-                }
-                LabeledContent("Discovery") {
-                    Slider(value: $m.library.prefs.discovery, in: 0...0.5) { Text("Discovery") }
-                        .onChange(of: m.library.prefs.discovery) { m.rerank() }
-                }
-                Toggle("Hide sensitive topics", isOn: $m.library.prefs.hideSensitive).onChange(of: m.library.prefs.hideSensitive) { m.rerank() }
-                Button("Reset what Lumen has learned", role: .destructive) { m.library.profile.reset(); m.rerank() }
-            }
-            Section {
-                NavigationLink("AI status") { AIStatusView() }
-                Picker("Mode", selection: $m.library.aiMode) { ForEach(AIMode.allCases, id: \.self) { Text($0.title).tag($0) } }
-                    .onChange(of: m.library.aiMode) { _, new in m.allowPrivateCloudCompute = (new == .enhanced) }
-                NavigationLink("News DNA") { NewsDNAView() }
-            } header: { Text("Intelligence") } footer: {
-                Text(m.library.aiMode.explanation + " Lumen has no servers of its own.")
-            }
-            Section {
-                NavigationLink("Diagnostics") { DiagnosticsView() }
-                Button("Clear cached news") { Task { await m.clearCachedNews() } }
-                Button("Reset everything", role: .destructive) { confirmReset = true }
-            } header: { Text("Data & privacy") } footer: {
-                Text("Clearing cached news keeps your bookmarks, settings and what Lumen has learned. Reset everything erases all of it.")
-            }
-            Section("About") {
-                LabeledContent("Sources", value: "\(m.activeFeeds.count) feeds")
-                if let r = m.lastRefresh { LabeledContent("Last updated") { Text(r, format: .relative(presentation: .named)) } }
-            }
-        }
-        .navigationTitle("You")
-        .confirmationDialog("Erase bookmarks, settings, reading history and cached news from this iPhone?",
-                            isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Reset everything", role: .destructive) { Task { await model.eraseEverything() } }
-            Button("Cancel", role: .cancel) {}
-        }
-    }
-}
-
-// MARK: - AI status (spec §4): what this iPhone can do, in plain words
-
-struct AIStatusView: View {
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        let caps = model.capabilities
-        List {
-            Section("This iPhone") {
-                LabeledContent("Apple Intelligence", value: modelText(caps.onDeviceModel))
-                LabeledContent("Languages for AI summaries", value: caps.onDeviceModelLanguages.isEmpty ? "None" : caps.onDeviceModelLanguages.sorted().joined(separator: ", "))
-                LabeledContent("Smart story grouping", value: caps.embeddingLanguages.isEmpty ? "Basic" : "Enhanced")
-                LabeledContent("Temperature", value: caps.thermal >= .serious ? "Warm: AI paused in background" : "Normal")
-                LabeledContent("Low Power Mode", value: caps.lowPowerMode ? "On" : "Off")
-            }
-            Section("Works offline") {
-                Label("Reading saved and cached stories", systemImage: "checkmark")
-                Label("Summaries already prepared", systemImage: "checkmark")
-                Label("Ask about stories on this iPhone", systemImage: caps.onDeviceModel == .available ? "checkmark" : "xmark")
-                Label("New stories need the internet", systemImage: "wifi")
-            }
-            Section("Privacy") {
-                Text("Your reading, interests and questions stay on this iPhone. Fetching news contacts publishers directly. " +
-                     (model.library.aiMode == .enhanced ? "Private Cloud Compute may be used for long questions." : "No cloud AI is used."))
-                    .textStyle(Tokens.Typography.meta)
-            }
-        }
-        .navigationTitle("AI status")
-    }
-
-    func modelText(_ a: DeviceCapabilities.ModelAvailability) -> String {
-        switch a {
-        case .available: "Ready"
-        case .deviceNotEligible: "Not available on this iPhone"
-        case .notEnabled: "Turned off in Settings"
-        case .modelNotReady: "Getting ready"
-        case .unavailable: "Unavailable"
-        }
-    }
-}
-
-// MARK: - News DNA (spec §16)
-
-struct NewsDNAView: View {
-    @Environment(AppModel.self) private var model
-    let dialTopics: [Topic] = [.technology, .business, .economy, .politics, .science, .health, .entertainment, .sport, .world, .local, .climate, .culture]
-    var body: some View {
-        @Bindable var m = model
-        Form {
-            Section("Profiles") {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack {
-                        ForEach(NewsDNA.presets, id: \.name) { p in
-                            Button(p.name) { m.library.dna = p; m.rerank() }
-                                .buttonStyle(.glass)
+            if !model.library.readLater.isEmpty {
+                Section("Read later") {
+                    ForEach(model.library.readLater, id: \.self) { id in
+                        if let s = model.story(id: id) {
+                            Button { detail = s } label: { Text(s.representativeTitle).foregroundStyle(Theme.ink) }
+                                .swipeActions { Button(role: .destructive) { Haptics.tap(); model.removeFromReadLater(id) } label: { Label("Done", systemImage: "checkmark") } }
                         }
                     }
                 }
             }
-            Section("Topics") {
-                ForEach(dialTopics, id: \.self) { t in
-                    LabeledContent(t.rawValue.capitalized) {
-                        Slider(value: Binding(get: { m.library.dna.topicDial[t.rawValue] ?? 0 },
-                                              set: { m.library.dna.topicDial[t.rawValue] = $0; m.rerank() }), in: -1...1)
+            if !model.library.bookmarks.isEmpty {
+                Section("Saved stories") {
+                    ForEach(model.library.bookmarks) { b in
+                        Button {
+                            if let s = model.story(id: b.storyID) { detail = s } else { link = b.url }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(b.headline).foregroundStyle(Theme.ink)
+                                Text("Saved \(b.savedAt.formatted(.relative(presentation: .named)))").textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
+                            }
+                        }
+                        .swipeActions { Button(role: .destructive) { Haptics.tap(); model.removeBookmark(b.storyID) } label: { Label("Remove", systemImage: "trash") } }
+                        .contextMenu {
+                            ShareLink(item: b.url) { Label("Share", systemImage: "square.and.arrow.up") }
+                            Button(role: .destructive) { model.removeBookmark(b.storyID) } label: { Label("Remove", systemImage: "trash") }
+                        }
                     }
                 }
             }
-            Section("Balance") {
-                dial("Local \u{2194} International", \.localVsWorld, low: "International", high: "Local")
-                dial("Familiar \u{2194} New", \.discovery, low: "Familiar", high: "Discover")
-                dial("My interests \u{2194} What matters most", \.importanceVsPersonal, low: "Mine", high: "Important")
-                dial("Short \u{2194} Detailed", \.depth, low: "Short", high: "Detailed")
-                dial("Breaking \u{2194} Analysis", \.breakingVsAnalysis, low: "Breaking", high: "Analysis")
-                dial("Publisher variety", \.publisherDiversity, low: "Relaxed", high: "Mixed")
-            }
-            Section {
-                Toggle("Pause learning", isOn: Binding(get: { m.library.profile.isPaused }, set: { m.library.profile.isPaused = $0 }))
-                Button("Reset my recommendations", role: .destructive) { m.library.profile.reset(); m.library.dna = NewsDNA(name: "My News"); m.rerank() }
+            let followed = model.stories.filter { model.isFollowing($0) }
+            if !followed.isEmpty {
+                Section("Stories you follow") {
+                    ForEach(followed) { s in
+                        Button { detail = s } label: { Text(s.representativeTitle).foregroundStyle(Theme.ink) }
+                            .swipeActions { Button { model.toggleFollow(s) } label: { Label("Unfollow", systemImage: "bell.slash") } }
+                    }
+                }
             }
         }
-        .navigationTitle("News DNA")
-    }
-
-    func dial(_ title: String, _ kp: WritableKeyPath<NewsDNA, Double>, low: String, high: String) -> some View {
-        VStack(alignment: .leading) {
-            Text(title).textStyle(Tokens.Typography.label)
-            Slider(value: Binding(get: { model.library.dna[keyPath: kp] }, set: { model.library.dna[keyPath: kp] = $0; model.rerank() })) {
-                Text(title)
-            } minimumValueLabel: { Text(low).font(.caption2) } maximumValueLabel: { Text(high).font(.caption2) }
-        }
+        .overlay { if model.library.bookmarks.isEmpty && model.library.readLater.isEmpty {
+            ContentUnavailableView("Nothing saved yet", systemImage: "bookmark",
+                                   description: Text("Tap the bookmark on any story, or press and hold a story for more options."))
+        } }
+        .navigationTitle("Saved")
+        .sheet(item: $detail) { StoryDetailView(story: $0) }
+        .opensLinks($link)
     }
 }

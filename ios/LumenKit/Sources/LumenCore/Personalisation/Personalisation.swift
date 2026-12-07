@@ -74,7 +74,7 @@ public struct InterestProfile: Codable, Sendable, Equatable {
     }
 
     /// Squashed affinity in [-1, 1].
-    func affinity(_ story: Story) -> Double {
+    public func affinity(_ story: Story) -> Double {
         let t = story.topics.prefix(3).map { topic[$0.rawValue] ?? 0 }
         let c = story.countryCodes.prefix(2).map { country[$0] ?? 0 }
         let p = story.publisherIDs.map { publisher[$0] ?? 0 }

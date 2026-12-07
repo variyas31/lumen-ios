@@ -47,6 +47,32 @@ final class CapabilityProbe {
     /// Fired when the connection comes back, so the feed refreshes without a pull.
     var onReconnect: (@MainActor () -> Void)?
 
+    /// Expensive facts that don't change while the app runs. Loading an NLEmbedding model or the
+    /// model's language list takes tens to hundreds of milliseconds, and snapshot() is called from
+    /// view bodies, so doing it every time froze the main thread (watchdog kill on backgrounding).
+    private var embeddingLanguagesCache: Set<String>?
+    private var modelLanguagesCache: Set<String>?
+
+    func warmUp() {
+        guard embeddingLanguagesCache == nil else { return }
+        Task.detached(priority: .utility) {
+            let emb = Set(["en", "es", "fr", "de", "it", "pt", "zh", "ja", "ko"].filter {
+                NLEmbedding.sentenceEmbedding(for: NLLanguage(rawValue: $0)) != nil
+            })
+            var langs: Set<String> = []
+            #if canImport(FoundationModels)
+            if case .available = SystemLanguageModel.default.availability {
+                langs = Set(SystemLanguageModel.default.supportedLanguages.compactMap { $0.languageCode?.identifier })
+            }
+            #endif
+            let embCopy = emb, langCopy = langs
+            await MainActor.run { [weak self] in
+                self?.embeddingLanguagesCache = embCopy
+                self?.modelLanguagesCache = langCopy
+            }
+        }
+    }
+
     init() {
         monitor.pathUpdateHandler = { [weak self] p in
             Task { @MainActor in
@@ -67,7 +93,8 @@ final class CapabilityProbe {
         switch SystemLanguageModel.default.availability {
         case .available:
             model = .available
-            languages = Set(SystemLanguageModel.default.supportedLanguages.compactMap { $0.languageCode?.identifier })
+            // Until the cache is warm, assume the iPhone's own language is supported.
+            languages = modelLanguagesCache ?? [String((Locale.preferredLanguages.first ?? "en").prefix(2))]
         case .unavailable(.deviceNotEligible): model = .deviceNotEligible
         case .unavailable(.appleIntelligenceNotEnabled): model = .notEnabled
         case .unavailable(.modelNotReady): model = .modelNotReady
@@ -81,9 +108,7 @@ final class CapabilityProbe {
         case .critical: .critical
         @unknown default: .serious
         }
-        let embeddingLanguages = Set(["en", "es", "fr", "de", "it", "pt", "zh", "ja", "ko"].filter {
-            NLEmbedding.sentenceEmbedding(for: NLLanguage(rawValue: $0)) != nil
-        })
+        let embeddingLanguages = embeddingLanguagesCache ?? []
         let battery = UIDevice.current.batteryLevel
         return DeviceCapabilities(
             onDeviceModel: model, onDeviceModelLanguages: languages,

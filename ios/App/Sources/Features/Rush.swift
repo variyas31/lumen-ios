@@ -2,9 +2,9 @@ import SwiftUI
 import LumenCore
 import LumenDesign
 
-/// "I'm in a rush": pick 1, 3 or 5 minutes, get the must-know stories of the last 24 h as a card
-/// deck. Swipe right = save for later, left = skip, or use the buttons. Each swipe also teaches
-/// the on-device interest profile. Ends with a clear "You're caught up".
+/// Catch me up: pick how much time you have, get the must-know stories as a card deck.
+/// Swipe right = read later, left = skip, up = more like this, down = less like this.
+/// Undo brings the last card back. Every swipe has a button too.
 struct RushView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -14,6 +14,8 @@ struct RushView: View {
     @State private var index = 0
     @State private var drag: CGSize = .zero
     @State private var mode: SummaryMode = .ultra
+    @State private var history: [Int] = []
+    @State private var stamp: String?
 
     var body: some View {
         NavigationStack {
@@ -34,7 +36,7 @@ struct RushView: View {
     private var picker: some View {
         VStack(spacing: Tokens.Space.xl) {
             Text("Catch me up").textStyle(Tokens.Typography.display).multilineTextAlignment(.center)
-            Picker("Period", selection: $since) { ForEach(SinceChoice.allCases) { Text($0.rawValue).tag($0) } }
+            Picker("From", selection: $since) { ForEach(SinceChoice.allCases) { Text($0.rawValue).tag($0) } }
                 .pickerStyle(.menu)
             Text("How much time do you have?").textStyle(Tokens.Typography.headlineSm)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 120))], spacing: Tokens.Space.md) {
@@ -61,7 +63,7 @@ struct RushView: View {
     private var cards: some View {
         VStack(spacing: Tokens.Space.xl) {
             if let c = coverage {
-                Text("Covers \(c.coverageStart.formatted(date: .abbreviated, time: .shortened)) to now\(c.latestSourceAt.map { " · latest source \($0.formatted(date: .omitted, time: .shortened))" } ?? "")")
+                Text("From \(c.coverageStart.formatted(date: .abbreviated, time: .shortened)) to now\(c.latestSourceAt.map { " · newest \($0.formatted(date: .omitted, time: .shortened))" } ?? "")")
                     .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
             }
             ProgressView(value: Double(index), total: Double(max(1, deck.count)))
@@ -76,40 +78,79 @@ struct RushView: View {
                             .scaleEffect(1 - CGFloat(i - index) * 0.04)
                             .offset(y: CGFloat(i - index) * 10)
                             .gesture(i == index ? swipe : nil)
+                            .overlay(alignment: .top) {
+                                if i == index, let stamp { Text(stamp).textStyle(Tokens.Typography.label).padding(Tokens.Space.sm)
+                                    .background(.thinMaterial, in: .capsule).padding(Tokens.Space.lg) }
+                            }
                     }
                 }
             }
             .padding(.horizontal, Tokens.Space.lg)
-            HStack(spacing: Tokens.Space.xxxl) {
-                Button { decide(save: false) } label: { Image(systemName: "xmark").font(.title) }
+            HStack(spacing: Tokens.Space.xl) {
+                Button { undo() } label: { Image(systemName: "arrow.uturn.backward").font(.title2) }
+                    .accessibilityLabel("Undo").disabled(history.isEmpty)
+                Button { decide(.skip) } label: { Image(systemName: "xmark").font(.title) }
                     .accessibilityLabel("Skip")
-                Button { decide(save: true) } label: { Image(systemName: "bookmark.fill").font(.title) }
-                    .accessibilityLabel("Save for later")
+                Button { decide(.less) } label: { Image(systemName: "hand.thumbsdown").font(.title2) }
+                    .accessibilityLabel("Less like this")
+                Button { decide(.more) } label: { Image(systemName: "hand.thumbsup").font(.title2) }
+                    .accessibilityLabel("More like this")
+                Button { decide(.save) } label: { Image(systemName: "bookmark.fill").font(.title) }
+                    .accessibilityLabel("Read later")
             }
-            .buttonStyle(.glass).controlSize(.extraLarge)
+            .buttonStyle(.glass).controlSize(.large)
+            Text("Swipe right to read later, left to skip, up for more like this, down for less.")
+                .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary).multilineTextAlignment(.center)
         }
     }
+
+    enum Choice { case save, skip, more, less }
 
     private var swipe: some Gesture {
         DragGesture()
-            .onChanged { drag = $0.translation }
+            .onChanged { v in
+                drag = v.translation
+                let w = v.translation.width, h = v.translation.height
+                let newStamp: String? = abs(w) > 70 && abs(w) > abs(h) ? (w > 0 ? "Read later" : "Skip")
+                    : abs(h) > 70 ? (h < 0 ? "More like this" : "Less like this") : nil
+                if newStamp != stamp { stamp = newStamp; if newStamp != nil { Haptics.soft() } }
+            }
             .onEnded { v in
-                if abs(v.translation.width) > 110 { decide(save: v.translation.width > 0) }
-                else { withAnimation(Motion.spring(Tokens.Motion.snappy, reduceMotion: reduceMotion)) { drag = .zero } }
+                let w = v.translation.width, h = v.translation.height
+                if abs(w) > 110 && abs(w) > abs(h) { decide(w > 0 ? .save : .skip) }
+                else if abs(h) > 110 { decide(h < 0 ? .more : .less) }
+                else { stamp = nil; withAnimation(Motion.spring(Tokens.Motion.snappy, reduceMotion: reduceMotion)) { drag = .zero } }
             }
     }
 
-    private func decide(save: Bool) {
+    private func decide(_ choice: Choice) {
         guard index < deck.count else { return }
         let s = deck[index].story
-        if save { model.addToReadLater(s); model.record(.bookmarked, for: s) } else { model.record(.skipped(seconds: 3), for: s) }
-        withAnimation(Motion.spring(Tokens.Motion.snappy, reduceMotion: reduceMotion)) {
-            drag = CGSize(width: save ? 600 : -600, height: 0)
+        switch choice {
+        case .save: model.addToReadLater(s); model.record(.bookmarked, for: s); Haptics.success()
+        case .skip: model.record(.skipped(seconds: 3), for: s); Haptics.tap()
+        case .more: model.record(.liked, for: s); Haptics.success()
+        case .less: model.record(.disliked, for: s); Haptics.firm()
         }
+        let exit: CGSize = switch choice {
+        case .save: CGSize(width: 600, height: 0)
+        case .skip: CGSize(width: -600, height: 0)
+        case .more: CGSize(width: 0, height: -900)
+        case .less: CGSize(width: 0, height: 900)
+        }
+        history.append(index)
+        withAnimation(Motion.spring(Tokens.Motion.snappy, reduceMotion: reduceMotion)) { drag = exit }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(180))
-            drag = .zero; index += 1
+            drag = .zero; stamp = nil; index += 1
         }
+    }
+
+    private func undo() {
+        guard let last = history.popLast() else { return }
+        Haptics.tap()
+        if model.library.readLater.last == deck[last].story.id { model.removeFromReadLater(deck[last].story.id) }
+        withAnimation(Motion.spring(Tokens.Motion.snappy, reduceMotion: reduceMotion)) { index = last }
     }
 
     private var done: some View {
@@ -117,7 +158,8 @@ struct RushView: View {
             Image(systemName: "checkmark.circle.fill").font(.system(size: 64)).foregroundStyle(Theme.claim(.confirmed).color)
                 .symbolEffect(.bounce, value: index)
             Text("You're caught up").textStyle(Tokens.Typography.display)
-            Text("\(model.library.readLater.count) stories in Read Later").textStyle(Tokens.Typography.body).foregroundStyle(Theme.inkSecondary)
+            Text("\(model.library.readLater.count) stories waiting in Saved > Read later").textStyle(Tokens.Typography.body).foregroundStyle(Theme.inkSecondary)
+            if !history.isEmpty { Button("Undo last card") { undo() } }
             Button("Done") { dismiss() }.buttonStyle(.glassProminent).controlSize(.large)
         }
         .sensoryFeedback(.success, trigger: index)

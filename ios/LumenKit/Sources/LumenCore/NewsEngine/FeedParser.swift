@@ -56,6 +56,7 @@ public enum FeedParser {
         private var fields: [String: String] = [:]
         private var link: String?
         private var image: String?
+        private var imageWidth = -1
         private var categories: [String] = []
         private var depthInAuthor = false
 
@@ -66,22 +67,26 @@ public enum FeedParser {
             switch el {
             case "rss", "feed", "rdf:rdf": sawFeedRoot = true
             case "item", "entry":
-                inEntry = true; fields = [:]; link = nil; image = nil; categories = []
+                inEntry = true; fields = [:]; link = nil; image = nil; imageWidth = -1; categories = []
             case "link" where inEntry:
                 // Atom: <link rel="alternate" href="..."/>; prefer alternate, ignore enclosures/self.
                 if let href = attributes["href"] {
                     let rel = attributes["rel"] ?? "alternate"
                     if rel == "alternate" && link == nil { link = href }
-                    if rel == "enclosure", (attributes["type"] ?? "").hasPrefix("image/"), image == nil { image = href }
+                    if rel == "enclosure", Self.isImage(type: attributes["type"], url: href) { offerImage(href, width: nil) }
                 }
             case "enclosure" where inEntry:
-                if (attributes["type"] ?? "").hasPrefix("image/"), image == nil { image = attributes["url"] }
+                if let url = attributes["url"], Self.isImage(type: attributes["type"], url: url) { offerImage(url, width: nil) }
             case "media:content", "media:thumbnail":
-                if inEntry, image == nil, let url = attributes["url"] {
-                    let medium = attributes["medium"] ?? "image"
-                    let type = attributes["type"] ?? "image/"
-                    if medium == "image" || type.hasPrefix("image/") { image = url }
+                // Feeds often list several sizes (and a tiny thumbnail): keep the widest image.
+                if inEntry, let url = attributes["url"] {
+                    let medium = attributes["medium"]
+                    if medium == "image" || (medium == nil && Self.isImage(type: attributes["type"], url: url)) {
+                        offerImage(url, width: attributes["width"].flatMap { Int($0) })
+                    }
                 }
+            case "itunes:image" where inEntry:
+                if let href = attributes["href"] { offerImage(href, width: nil) }
             case "category" where inEntry:
                 if let term = attributes["term"] { categories.append(term) }
             case "author":
@@ -125,6 +130,49 @@ public enum FeedParser {
             }
         }
 
+        private func offerImage(_ url: String, width: Int?) {
+            let w = width ?? 0
+            if image == nil || w > imageWidth { image = url; imageWidth = w }
+        }
+
+        static func isImage(type: String?, url: String) -> Bool {
+            if let t = type?.lowercased(), !t.isEmpty { return t.hasPrefix("image/") }
+            let path = (URL(string: url)?.path ?? url).lowercased()
+            return [".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".avif"].contains { path.hasSuffix($0) }
+                || !path.contains(".")          // CDN URLs without extensions (e.g. image services)
+        }
+
+        /// Many feeds only carry the photo inside the description HTML (<img src="...">).
+        static func firstImage(inHTML html: String?) -> String? {
+            guard let html, html.range(of: "<img", options: .caseInsensitive) != nil,
+                  let regex = try? NSRegularExpression(pattern: #"<img[^>]+?src\s*=\s*["']([^"']+)["']"#, options: [.caseInsensitive])
+            else { return nil }
+            let range = NSRange(html.startIndex..., in: html)
+            for match in regex.matches(in: html, range: range) {
+                guard let r = Range(match.range(at: 1), in: html) else { continue }
+                let src = String(html[r]).replacingOccurrences(of: "&amp;", with: "&")
+                let lower = src.lowercased()
+                // Skip tracking pixels, emoji and share buttons.
+                if lower.hasPrefix("data:") || lower.contains("pixel") || lower.contains("feeds.feedburner") || lower.contains("emoji") || lower.contains("share") { continue }
+                if let whole = Range(match.range, in: html), html[whole].contains(#"width="1""#) { continue }
+                return src
+            }
+            return nil
+        }
+
+        /// Resolves relative and protocol-relative image URLs, and asks known image CDNs for a
+        /// size that looks sharp on a full-width card instead of a 240 px thumbnail.
+        static func resolveImage(_ raw: String?, base: URL) -> URL? {
+            guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty,
+                  let url = URL(string: raw, relativeTo: base)?.absoluteURL,
+                  url.scheme == "https" || url.scheme == "http" else { return nil }
+            var s = url.absoluteString
+            if url.host == "ichef.bbci.co.uk" {
+                s = s.replacingOccurrences(of: #"/(standard|news)/\d{2,3}/"#, with: "/$1/976/", options: .regularExpression)
+            }
+            return URL(string: s)
+        }
+
         /// Fail-safe caps: a hostile or broken feed can't exhaust memory or flood the UI.
         static let maxEntries = 300
         static let maxTitleLength = 300
@@ -148,7 +196,7 @@ public enum FeedParser {
                 author: fields["author"] ?? fields["dc:creator"],
                 published: published ?? updated,
                 updated: updated,
-                imageURL: image.flatMap(URL.init(string:)),
+                imageURL: Self.resolveImage(image ?? Self.firstImage(inHTML: fields["content:encoded"] ?? fields["description"] ?? fields["content"] ?? fields["summary"]), base: url),
                 categories: categories
             ))
         }

@@ -11,6 +11,7 @@ configs:
 settings:
   base:
     LUMEN_BUNDLE_PREFIX: com.yourname   # CHANGE: must be unique to you, e.g. com.variyas
+    LUMEN_DISPLAY_NAME: Lumen           # Working name (trademark risk). Change here only; used for the Home Screen name.
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     DEVELOPMENT_TEAM: ""              # Pick your Personal Team in Xcode > Signing & Capabilities (or set its ID here)
@@ -35,6 +36,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(LUMEN_BUNDLE_PREFIX).lumen
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon            # brand: "Last Line" (brand/README.md)
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
       configs:
         DebugFree:
           CODE_SIGN_ENTITLEMENTS: App/Lumen-Free.entitlements
@@ -46,9 +49,9 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Lumen
+        CFBundleDisplayName: $(LUMEN_DISPLAY_NAME)
         LumenAppGroup: group.$(LUMEN_BUNDLE_PREFIX).lumen
-        UILaunchScreen: {}
+        UILaunchScreen: { UIImageName: LaunchMark, UIColorName: LaunchBackground, UIImageRespectsSafeAreaInsets: true }
         UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: true }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIBackgroundModes: [fetch, processing]
@@ -79,7 +82,7 @@ targets:
     info:
       path: Widgets/Info.plist
       properties:
-        CFBundleDisplayName: Lumen Widgets
+        CFBundleDisplayName: $(LUMEN_DISPLAY_NAME)
         LumenAppGroup: group.$(LUMEN_BUNDLE_PREFIX).lumen
         NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
 schemes:

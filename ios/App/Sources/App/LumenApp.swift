@@ -46,10 +46,14 @@ struct LumenApp: App {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
+                // Keep this handler instant: iOS kills apps that block the main thread while moving
+                // to the background (0x8BADF00D). The work runs in a task, covered by background time.
                 Self.scheduleRefresh()
+                let bg = UIApplication.shared.beginBackgroundTask(withName: "save")
                 Task {
                     await model.persistNow()           // saves settings changed via bindings, trims growth
                     await WidgetBridge.publish(model: model)
+                    UIApplication.shared.endBackgroundTask(bg)
                 }
             }
         }
@@ -100,7 +104,8 @@ enum WidgetBridge {
 enum LocalAlerts {
     @MainActor static func notifyFollowedUpdates(model: AppModel) async {
         let followed = model.library.prefs.followedStoryIDs
-        guard !followed.isEmpty, model.recovery == .normal else { return }
+        guard !followed.isEmpty, model.recovery == .normal, model.library.settings.alertsForFollowed,
+              !AlertScheduler.isQuietTime(model.library.settings) else { return }
         let center = UNUserNotificationCenter.current()
         // Fail-safe: at most 3 alerts per refresh, so a bug or a feed flood can never spam the user.
         let updated = model.stories

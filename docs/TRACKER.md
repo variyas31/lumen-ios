@@ -55,6 +55,21 @@ Legend: ✅ done and tested here · 🟡 written, not yet compiled (needs Xcode 
 - [x] Local diagnostics (event log + MetricKit) with user-initiated sharing
 - [x] Fixed: offline backoff blocked refresh after reconnect; first launch reported offline; settings not persisted; "delete history" re-saved
 
+## Added 7 Dec: Breef-style flow, gestures, Settings, photos (batch 1)
+- [x] Feeds: For You, Top, Local (city), National, World, My World, Outside My Bubble, Latest + chosen topics only
+- [x] TikTok x Tinder card feed: swipe up next, double-tap save, swipe right less-like-this (Undo/Why), swipe left original article, pinch length, hold for menu, Up Next peek, end-of-feed
+- [x] Full Settings tab (You, Your feed, Reading incl. summary style, Gestures & feel, Smart summaries, Alerts, News sources, Widgets, Privacy & data, Help, Troubleshooting)
+- [x] Photos: one-tap add of popular outlets (user-added = photos allowed), add any feed by link, images found in description HTML, widest media size, BBC thumbnails upgraded
+- [x] Brand "Last Line" wired (app icon, launch screen, mark, wordmark); display name in one build setting
+- [x] Fixed watchdog kill on backgrounding (capability probe loaded language models on the main thread)
+
+## Approved 7 Dec, to build (batches 2-4)
+- [ ] Batch 2: swipe-to-teach reasons inline, share cards, coverage-gap label, plain numbers, topic packs, morning paper, weekly recap, then-vs-now timeline slider
+- [ ] Batch 3: Live Activities (local updates only, no push), Spotlight + Siri, Focus filters, StandBy, who's who cards, map stories, Finance "why it moved", correction alerts
+- [ ] Batch 4: audio commute briefing (AirPods/route trigger; CarPlay needs Apple-granted entitlement), Apple Watch app (separate target)
+- [ ] Many more permitted sources (US/UK/IN/AU+), with licence review per outlet
+- [ ] Phase 2: accounts + sync across devices. Options to decide then: iCloud (Apple devices only, needs $99 program) vs a sync server (breaks "no servers of ours")
+
 ## Phase 2: make it real on device (next)
 - ⛔ Compile + fix on Xcode 27.1, run tests (needs your Mac; paste errors into the thread)
 - ⬜ Router object for deep links (lumen://story/id, lumen://rush) and two-pane selection

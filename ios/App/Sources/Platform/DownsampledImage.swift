@@ -71,8 +71,7 @@ actor ImageLoader {
         }
         let (data, response) = result
         guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? false,
-              data.count < 25 << 20,
-              (response.mimeType ?? "image/").hasPrefix("image/") else { return nil }
+              data.count < 25 << 20 else { return nil }   // ImageIO below rejects anything that isn't an image
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,

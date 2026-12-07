@@ -42,7 +42,7 @@ public enum RecoveryLevel: Int, Codable, Sendable, Comparable {
     public var userMessage: String? {
         switch self {
         case .normal: nil
-        case .reducedAI: "Lumen closed unexpectedly last time, so AI features are paused for this session."
+        case .reducedAI: "Lumen closed unexpectedly last time, so smart summaries are paused until you reopen it."
         case .safeMode: "Lumen is in safe mode after closing unexpectedly. Your saved stories are safe."
         case .resetCaches: "Lumen cleared its news cache to recover from repeated problems. Your saved stories and settings are kept."
         }
@@ -223,21 +223,22 @@ public enum ModelFailureKind: String, Sendable, Equatable {
 /// Wraps a summariser and reports each outcome (for the circuit breaker and diagnostics).
 public struct MonitoredSummarizer: Summarizing {
     public let inner: any Summarizing
-    public let report: @Sendable (ModelFailureKind?) -> Void
-    public init(_ inner: any Summarizing, report: @escaping @Sendable (ModelFailureKind?) -> Void) {
+    /// (failure kind, the error's own description) or (nil, nil) on success.
+    public let report: @Sendable (ModelFailureKind?, String?) -> Void
+    public init(_ inner: any Summarizing, report: @escaping @Sendable (ModelFailureKind?, String?) -> Void) {
         self.inner = inner; self.report = report
     }
     public var engine: SummaryEngine { inner.engine }
     public func summarize(_ input: SummaryInput, mode: SummaryMode) async throws -> SummaryDraft {
         do {
             let draft = try await inner.summarize(input, mode: mode)
-            if RefusalDetector.looksLikeRefusal(draft.body) { report(.refusal); throw RefusalError() }
-            report(nil)
+            if RefusalDetector.looksLikeRefusal(draft.body) { report(.refusal, "model declined"); throw RefusalError() }
+            report(nil, nil)
             return draft
         } catch let e as RefusalError {
             throw e
         } catch {
-            report(ModelFailureKind.classify(error))
+            report(ModelFailureKind.classify(error), String(String(reflecting: error).prefix(300)))
             throw error
         }
     }

@@ -84,6 +84,7 @@ final class AppModel {
         }
         rerank()
         phase = .ready
+        probe.warmUp()
         probe.onReconnect = { [weak self] in
             guard let self, self.phase == .offline || self.freshness != .fresh else { return }
             Task { await self.refresh() }
@@ -93,7 +94,7 @@ final class AppModel {
 
     /// The launch counts as clean once the app has been usable for 6 seconds.
     private func scheduleStableMark() {
-        Task {
+        Task.detached(priority: .utility) {
             try? await Task.sleep(nanoseconds: 6_000_000_000)
             LaunchRecorder.markStable()
         }
@@ -123,7 +124,74 @@ final class AppModel {
             if case .success = LinkSafety.validateUserFeed($0.url.absoluteString) { return true }
             return false
         }
-        return (catalogue + user).filter { $0.isFetchable(releaseBuild: isReleaseBuild) }
+        return (catalogue + user).filter { $0.isFetchable(releaseBuild: isReleaseBuild) && !library.disabledFeedIDs.contains($0.id) }
+    }
+
+    // MARK: Sources (Settings > News sources)
+
+    /// Built-in sources that are on by default, whether or not the user switched them off.
+    var builtInSources: [FeedSource] { catalogue.filter { $0.isFetchable(releaseBuild: isReleaseBuild) } }
+
+    /// Big outlets whose terms only allow personal use: one tap adds them as the user's own feed,
+    /// which is what lets their photos and summaries show (the user chose to add them).
+    var suggestedOutlets: [FeedSource] {
+        let added = Set(library.userFeeds.map(\.url))
+        return catalogue.filter { $0.licence == .userAddOnly && !added.contains($0.url) }
+    }
+
+    func addSuggested(_ feed: FeedSource) {
+        var f = feed
+        f.id = "user-" + feed.id
+        f.origin = .userAdded
+        f.permissions = .userAdded
+        library.userFeeds.append(f)
+        saveLibrary()
+        Task { await refresh(userInitiated: true) }
+    }
+
+    /// Adds any RSS/Atom link. Checks it's safe, fetches it once, and confirms it really is a feed.
+    func addFeed(link: String) async -> String? {
+        let url: URL
+        switch LinkSafety.validateUserFeed(link) {
+        case .failure(let problem): return problem.message
+        case .success(let u): url = u
+        }
+        if library.userFeeds.contains(where: { $0.url == url }) { return "You've already added this feed." }
+        var req = URLRequest(url: url, timeoutInterval: 15)
+        req.setValue("Lumen/0.1 (iOS feed reader)", forHTTPHeaderField: "User-Agent")
+        guard let result = try? await URLSession.shared.data(for: req) else { return "Couldn't reach that address. Check the link and your connection." }
+        let (data, response) = result
+        guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? false, data.count < 3 << 20 else {
+            return "That site didn't return a feed."
+        }
+        guard let parsed = try? FeedParser.parse(data), !parsed.entries.isEmpty else {
+            return "That link is a web page, not a news feed. Look for an RSS link on the site."
+        }
+        var host = url.host ?? "feed"
+        for prefix in ["www.", "feeds.", "rss.", "feed."] where host.hasPrefix(prefix) { host.removeFirst(prefix.count) }
+        let publisherID = "user-" + host
+        if publishers[publisherID] == nil, let homepage = URL(string: "https://\(host)") {
+            publishers[publisherID] = Publisher(id: publisherID, name: parsed.title ?? host, homepage: homepage)
+        }
+        library.userFeeds.append(FeedSource(id: "user-\(host)-\(abs(url.absoluteString.hashValue % 100_000))", publisherID: publisherID,
+                                            url: url, kind: .rss, licence: .userAddOnly, permissions: .userAdded,
+                                            origin: .userAdded, attribution: parsed.title ?? host))
+        library.userFeedNames[publisherID] = parsed.title ?? host
+        saveLibrary()
+        await refresh(userInitiated: true)
+        return nil
+    }
+
+    func removeUserFeed(_ feed: FeedSource) {
+        library.userFeeds.removeAll { $0.id == feed.id }
+        saveLibrary()
+        rerank()
+    }
+
+    func setSource(_ feed: FeedSource, enabled: Bool) {
+        if enabled { library.disabledFeedIDs.remove(feed.id) } else { library.disabledFeedIDs.insert(feed.id) }
+        saveLibrary()
+        if enabled { Task { await refresh(userInitiated: true) } }
     }
 
     // MARK: Refresh
@@ -210,24 +278,125 @@ final class AppModel {
 
     // MARK: Feeds per tab
 
-    func feed(for tab: HomeTab) -> [RankedStory] {
-        switch tab {
-        case .forYou: return ranked
-        case .top: return ranked.sorted { FeedRanker.importance($0.story) > FeedRanker.importance($1.story) }
-        case .latest: return ranked.sorted { $0.story.lastUpdatedAt > $1.story.lastUpdatedAt }
-        case .local: return ranked.filter { !Set($0.story.countryCodes).isDisjoint(with: library.prefs.homeCountries) }
-        case .finance: return ranked.filter { $0.story.topics.contains(.business) || $0.story.topics.contains(.economy) }
-        case .topic(let t): return ranked.filter { $0.story.topics.contains(t) }
+    /// Breef-style feeds along the top of the Feed tab.
+    var lenses: [FeedLens] {
+        FeedLens.strip(followedTopics: library.prefs.followedTopics, hasCountry: !library.prefs.homeCountries.isEmpty)
+    }
+
+    func feed(_ lens: FeedLens) -> [RankedStory] {
+        let arts = articles
+        return FeedLens.apply(lens, to: ranked, prefs: library.prefs, profile: library.profile, city: library.settings.city) { story in
+            story.articleIDs.compactMap { arts[$0] }.map { $0.title + " " + ($0.excerpt ?? "") }.joined(separator: " ")
+        }
+    }
+
+    var financeStories: [RankedStory] {
+        ranked.filter { $0.story.topics.contains(.business) || $0.story.topics.contains(.economy) }
+    }
+
+    func search(_ query: String) -> [RankedStory] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard q.count >= 2 else { return [] }
+        let words = q.split(separator: " ").map(String.init)
+        return ranked.filter { r in
+            let text = (r.story.representativeTitle + " " + articles(of: r.story).map { $0.title + " " + ($0.excerpt ?? "") }.joined(separator: " ")).lowercased()
+            return words.allSatisfy { text.contains($0) }
         }
     }
 
     func articles(of story: Story) -> [Article] { story.articleIDs.compactMap { articles[$0] } }
 
-    func publisherName(_ id: String) -> String { publishers[id]?.name ?? id }
+    func publisherName(_ id: String) -> String { publishers[id]?.name ?? library.userFeedNames[id] ?? id }
+
+    // MARK: Reading settings applied
+
+    /// Photos per the user's setting: always, Wi-Fi only (not on cellular or Low Data Mode), or never.
+    var showPhotos: Bool {
+        switch library.settings.photos {
+        case .always: true
+        case .never: false
+        case .wifiOnly: !capabilities.networkExpensive
+        }
+    }
+
+    /// The summary length for cards: the user's choice, or learned from their reading by time of day.
+    var cardSummaryMode: SummaryMode { library.settings.summaryMode ?? library.readingStyle.suggestedMode(at: Date()) }
+
+    var summaryLanguage: String {
+        let chosen = library.settings.summaryLanguage
+        return chosen.isEmpty ? String((Locale.preferredLanguages.first ?? "en").prefix(2)) : chosen
+    }
+
+    // MARK: Feedback with a reason (Breef model)
+
+    func feedback(_ reason: FeedbackReason, on story: Story) {
+        switch reason {
+        case .notInterested:
+            model_record(.hidTopic, story)
+        case .seenIt:
+            library.seenStoryIDs.insert(story.id)
+        case .dontTrustSource:
+            if let p = articles(of: story).first?.publisherID { library.prefs.mutedPublishers.insert(p) }
+            model_record(.disliked, story)
+        case .tooSensational, .wrongCountry:
+            model_record(.disliked, story)
+        case .tooUpsetting:
+            library.prefs.hideSensitive = true
+            model_record(.disliked, story)
+        }
+        saveLibrary()
+        rerank()
+    }
+
+    private func model_record(_ s: InteractionSignal, _ story: Story) { record(s, for: story) }
+
+    func isFollowing(_ story: Story) -> Bool { library.prefs.followedStoryIDs.contains(story.id) }
+
+    func toggleFollow(_ story: Story) {
+        if isFollowing(story) { library.prefs.followedStoryIDs.remove(story.id) }
+        else { library.prefs.followedStoryIDs.insert(story.id); record(.liked, for: story) }
+        saveLibrary()
+    }
+
+    func removeFromReadLater(_ id: String) {
+        library.readLater.removeAll { $0 == id }
+        saveLibrary()
+    }
+
+    func removeBookmark(_ id: String) {
+        library.bookmarks.removeAll { $0.storyID == id }
+        saveLibrary()
+    }
+
+    func story(id: String) -> Story? { stories.first { $0.id == id } }
+
+    // MARK: Privacy & data
+
+    /// Forget reading history and what was learned; keep bookmarks, sources and settings.
+    func clearReadingHistory() {
+        library.profile.reset()
+        library.readingStyle = ReadingStyleModel()
+        library.seenStoryIDs = []
+        library.seen = [:]
+        library.lastSessionAt = nil
+        saveLibrary()
+        rerank()
+    }
+
+    /// Everything Lumen keeps about you, as a readable JSON file you can save or share.
+    func exportMyData() -> URL? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(library) else { return nil }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Lumen-my-data.json")
+        return (try? data.write(to: url, options: .atomic)) != nil ? url : nil
+    }
 
     // MARK: Summaries (lazy, cached, fact-guarded)
 
-    func summary(for story: Story, mode: SummaryMode, language: String = "en") async -> StorySummary {
+    func summary(for story: Story, mode: SummaryMode, language: String? = nil) async -> StorySummary {
+        let language = language ?? summaryLanguage
         let key = "\(story.id)|\(mode.rawValue)|\(language)"
         if let s = summaries[key] { return s }
         // Coalesce: the card, the detail view and the widget asking at once trigger one generation.
@@ -263,8 +432,8 @@ final class AppModel {
         switch router.route(.summarize(mode: mode, language: language, estimatedTokens: tokens, interactive: true), caps: caps, mode: effectiveAIMode) {
         case .onDeviceModel where modelBreaker.allows():
             #if canImport(FoundationModels)
-            chain.append(MonitoredSummarizer(FoundationModelsSummarizer()) { [weak self] failure in
-                Task { @MainActor in self?.modelOutcome(failure) }
+            chain.append(MonitoredSummarizer(FoundationModelsSummarizer()) { [weak self] failure, detail in
+                Task { @MainActor in self?.modelOutcome(failure, detail: detail) }
             })
             #endif
         default: break
@@ -278,14 +447,30 @@ final class AppModel {
         return result
     }
 
-    private func modelOutcome(_ failure: ModelFailureKind?) {
-        guard let failure else { modelBreaker.recordSuccess(); return }
-        Task { await store.record(.warning, "ai", "On-device model: \(failure.rawValue); used the extractive summary") }
+    /// The last reason a summary couldn't be written, in plain words (Settings > Smart summaries).
+    private(set) var lastModelProblem: String?
+
+    private func modelOutcome(_ failure: ModelFailureKind?, detail: String? = nil) {
+        guard let failure else { modelBreaker.recordSuccess(); lastModelProblem = nil; return }
+        lastModelProblem = Self.plainReason(failure)
+        Task { await store.record(.warning, "ai", "On-device model: \(failure.rawValue) [\(detail ?? "no detail")]; used key sentences instead") }
         guard failure.countsTowardBreaker else { return }
         let wasAllowed = modelBreaker.allows()
         modelBreaker.recordFailure()
         if wasAllowed && !modelBreaker.allows() {
             Task { await store.record(.error, "ai", "Paused AI summaries for 10 minutes after repeated failures") }
+        }
+    }
+
+    static func plainReason(_ f: ModelFailureKind) -> String {
+        switch f {
+        case .timeout: "Your iPhone took too long, so key sentences were used."
+        case .contextTooLong: "Some stories were too long for the on-device model."
+        case .guardrail, .refusal: "Apple's model won't summarise some sensitive stories. Key sentences are used for those."
+        case .unsupportedLanguage: "Apple Intelligence doesn't support this language yet. Try setting Summary language to English in Reading."
+        case .busy: "Apple Intelligence was busy. It'll try again shortly."
+        case .assetsUnavailable: "Apple Intelligence is still downloading. Keep your iPhone on Wi-Fi and charging."
+        case .other: "Apple Intelligence couldn't write a summary. Check it's on in iPhone Settings > Apple Intelligence & Siri, and that its language matches your iPhone's."
         }
     }
 
@@ -373,7 +558,7 @@ final class AppModel {
         libraryGeneration += 1
         await store.saveLibrary(library, generation: libraryGeneration)
         await persist()
-        LaunchRecorder.markStable()
+        await Task.detached(priority: .utility) { LaunchRecorder.markStable() }.value
     }
 
     private func persist() async {
@@ -435,18 +620,3 @@ struct FeedCatalogue: Codable {
     var feeds: [FeedSource]
 }
 
-enum HomeTab: Hashable, Identifiable {
-    case forYou, top, latest, local, finance
-    case topic(Topic)
-    var id: String { title }
-    var title: String {
-        switch self {
-        case .forYou: "For You"
-        case .top: "Top"
-        case .latest: "Latest"
-        case .local: "Local"
-        case .finance: "Finance"
-        case .topic(let t): t.rawValue.capitalized
-        }
-    }
-}

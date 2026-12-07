@@ -1,0 +1,10 @@
+{
+  "$description": "Brand colours for the Lumen 'Last Line' identity. Graphic use only (icon, mark, wordmark full stop, launch). Not text colours: dawn on paper is 2.1:1.",
+  "night":  { "top": "#2C5CF0", "bottom": "#0E1C5A", "note": "App icon background gradient. Midpoint sits on the app accent #1F4FD8 so icon and UI read as one family." },
+  "dawn":   { "light": "#FF8A3D", "dark": "#FFA24A", "gradientTop": "#FFD98A", "gradientBottom": "#FF8A3D", "note": "The rising sun. Use at most once per screen (mark, wordmark full stop, a single highlight). Never for text or claim labels." },
+  "paper":  "#F6F4EF",
+  "ink":    { "light": "#121416", "dark": "#F3F1EC" },
+  "accent": { "light": "#1F4FD8", "dark": "#7EA2FF", "note": "Unchanged from design/tokens.json." },
+  "launchBackground": { "light": "#F6F4EF", "dark": "#000000" },
+  "contrast": { "paperOnNightTop": 4.9, "paperOnNightBottom": 14.3, "inkOnPaper": 16.8, "dawnDarkOnBlack": 10.5, "dawnOnPaper": 2.1 }
+}

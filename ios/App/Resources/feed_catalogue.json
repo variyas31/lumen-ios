@@ -125,7 +125,7 @@
         "displayHeadline": true,
         "displayExcerpt": true,
         "aiProcessing": true,
-        "displayImages": false,
+        "displayImages": true,
         "offlineCaching": true,
         "maxSummaryWords": 60
       },

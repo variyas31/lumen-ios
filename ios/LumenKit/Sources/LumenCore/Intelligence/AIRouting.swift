@@ -77,23 +77,23 @@ public enum AIMode: String, Codable, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .fullyLocal: "Fully Local"
-        case .automatic: "Automatic"
-        case .enhanced: "Enhanced Intelligence"
-        case .lowPower: "Low Power"
-        case .minimal: "Minimal AI"
-        case .disabled: "AI Off"
+        case .fullyLocal: "Only on this iPhone"
+        case .automatic: "Automatic (recommended)"
+        case .enhanced: "Allow Apple's private cloud"
+        case .lowPower: "Save battery"
+        case .minimal: "Light"
+        case .disabled: "Off"
         }
     }
 
     public var explanation: String {
         switch self {
-        case .fullyLocal: "Everything runs on this iPhone. Nothing is sent to any cloud, including Apple's."
-        case .automatic: "Uses Apple Intelligence on this iPhone and simpler methods when it can't."
-        case .enhanced: "Like Automatic, and may use Apple's Private Cloud Compute for long questions. Apple can't see or keep your data."
-        case .lowPower: "Saves battery: AI only runs when you ask for it."
-        case .minimal: "Stories show key sentences from the sources. AI only runs when you open Ask or choose a reading mode."
-        case .disabled: "No AI. You see publishers' own headlines and text, ranked by simple rules."
+        case .fullyLocal: "Summaries are written on this iPhone and nothing is ever sent anywhere, not even to Apple."
+        case .automatic: "Summaries are written on this iPhone. If it can't, you see key sentences from the articles instead."
+        case .enhanced: "Same as Automatic, but long questions can use Apple's private cloud. Apple can't see or keep what you send."
+        case .lowPower: "Summaries are only written when you open a story, to save battery."
+        case .minimal: "Stories show key sentences taken straight from the articles. Summaries are only written when you ask."
+        case .disabled: "No AI at all. You see each outlet's own headline and text."
         }
     }
 }

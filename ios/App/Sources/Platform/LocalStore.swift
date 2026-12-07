@@ -40,10 +40,13 @@ actor LocalStore {
         var lastSessionAt: Date?
         var myWorld = MyWorldLayout()
         var assistantAudit: [ActionAuditEntry] = []
+        var settings = ReaderSettings()
+        var disabledFeedIDs: Set<String> = []
+        var userFeedNames: [String: String] = [:]       // publisher id -> name, for feeds added by link
 
         enum CodingKeys: String, CodingKey {
             case bookmarks, readLater, seenStoryIDs, profile, readingStyle, prefs, onboarded, userFeeds,
-                 aiMode, dna, seen, lastSessionAt, myWorld, assistantAudit
+                 aiMode, dna, seen, lastSessionAt, myWorld, assistantAudit, settings, disabledFeedIDs, userFeedNames
         }
     }
     struct Bookmark: Codable, Sendable, Hashable, Identifiable {
@@ -182,6 +185,9 @@ extension LocalStore.Library {
         lastSessionAt = c.lenient(Date?.self, .lastSessionAt, default: nil)
         myWorld = c.lenient(MyWorldLayout.self, .myWorld, default: d.myWorld)
         assistantAudit = c.lenientArray(ActionAuditEntry.self, .assistantAudit, default: d.assistantAudit)
+        settings = c.lenient(ReaderSettings.self, .settings, default: d.settings)
+        disabledFeedIDs = c.lenient(Set<String>.self, .disabledFeedIDs, default: [])
+        userFeedNames = c.lenient([String: String].self, .userFeedNames, default: [:])
     }
 }
 
@@ -223,5 +229,76 @@ enum LaunchRecorder {
 
     static func history() -> LaunchHistory {
         store.load(LaunchHistory.self, name: "launch.json").value ?? LaunchHistory()
+    }
+}
+
+// MARK: - Settings the user controls (Settings tab). Every field changes real behaviour.
+
+struct ReaderSettings: Codable, Sendable, Equatable {
+    enum TextSize: String, Codable, CaseIterable, Sendable { case system, smaller, larger, largest }
+    enum Appearance: String, Codable, CaseIterable, Sendable { case system, light, dark }
+    enum Photos: String, Codable, CaseIterable, Sendable { case always, wifiOnly, never }
+    enum Length: String, Codable, CaseIterable, Sendable { case automatic, short, standard, detailed, bullets, simple }
+
+    // You
+    var displayName = ""
+    var city = ""
+    // Reading
+    var textSize: TextSize = .system
+    var appearance: Appearance = .system
+    var photos: Photos = .always
+    var length: Length = .standard           // "60-second read"
+    var summaryLanguage = ""                 // "" = same as the iPhone
+    var openLinksInApp = true
+    var showUpNext = true
+    // Feel
+    var haptics = true
+    var reduceMotion = false
+    var showGestureTips = true
+    // Alerts
+    var alertsForFollowed = false
+    var dailyBriefing = false
+    var briefingHour = 8
+    var briefingMinute = 0
+    var quietAtNight = true                  // no alerts 22:00-07:00
+
+    init() {}
+
+    enum CodingKeys: String, CodingKey {
+        case displayName, city, textSize, appearance, photos, length, summaryLanguage, openLinksInApp, showUpNext,
+             haptics, reduceMotion, showGestureTips, alertsForFollowed, dailyBriefing, briefingHour, briefingMinute, quietAtNight
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = ReaderSettings()
+        displayName = c.lenient(String.self, .displayName, default: d.displayName)
+        city = c.lenient(String.self, .city, default: d.city)
+        textSize = c.lenient(TextSize.self, .textSize, default: d.textSize)
+        appearance = c.lenient(Appearance.self, .appearance, default: d.appearance)
+        photos = c.lenient(Photos.self, .photos, default: d.photos)
+        length = c.lenient(Length.self, .length, default: d.length)
+        summaryLanguage = c.lenient(String.self, .summaryLanguage, default: d.summaryLanguage)
+        openLinksInApp = c.lenient(Bool.self, .openLinksInApp, default: d.openLinksInApp)
+        showUpNext = c.lenient(Bool.self, .showUpNext, default: d.showUpNext)
+        haptics = c.lenient(Bool.self, .haptics, default: d.haptics)
+        reduceMotion = c.lenient(Bool.self, .reduceMotion, default: d.reduceMotion)
+        showGestureTips = c.lenient(Bool.self, .showGestureTips, default: d.showGestureTips)
+        alertsForFollowed = c.lenient(Bool.self, .alertsForFollowed, default: d.alertsForFollowed)
+        dailyBriefing = c.lenient(Bool.self, .dailyBriefing, default: d.dailyBriefing)
+        briefingHour = c.lenient(Int.self, .briefingHour, default: d.briefingHour)
+        briefingMinute = c.lenient(Int.self, .briefingMinute, default: d.briefingMinute)
+        quietAtNight = c.lenient(Bool.self, .quietAtNight, default: d.quietAtNight)
+    }
+
+    var summaryMode: SummaryMode? {
+        switch length {
+        case .automatic: nil
+        case .short: .ultra
+        case .standard: .standard
+        case .detailed: .detailed
+        case .bullets: .bullets
+        case .simple: .simple
+        }
     }
 }

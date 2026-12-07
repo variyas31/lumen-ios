@@ -204,7 +204,7 @@ import Testing
                   text: "The bridge reopened on Monday after six weeks of repairs, the council said. Traffic returned to normal by noon.",
                   publishedAt: refNow),
         ], targetLanguage: "en")
-        let monitored = MonitoredSummarizer(Refuser()) { _ in }
+        let monitored = MonitoredSummarizer(Refuser()) { _, _ in }
         let result = await SummaryPipeline(chain: [monitored]).run(input, mode: .standard, now: refNow)
         #expect(result.engine == .extractive)   // the refusal was never shown
         #expect(!result.body.lowercased().contains("sorry"))
