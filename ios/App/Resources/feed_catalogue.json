@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "_note": "verified = may ship enabled; needsLegalReview = debug builds only; userAddOnly = never fetched unless the user adds it. Feed URLs were not reachable from the build sandbox: re-verify each before release. Publisher permissions pending: see docs/EXTERNAL_DEPENDENCIES.md.",
   "publishers": [
     {
@@ -88,6 +88,538 @@
       "homepage": "https://www.dw.com",
       "countryCode": "DE",
       "ownership": "publicBroadcaster",
+      "isOfficialSource": false
+    },
+    {
+      "id": "aljazeera",
+      "name": "Al Jazeera",
+      "homepage": "https://www.aljazeera.com",
+      "countryCode": "QA",
+      "isOfficialSource": false
+    },
+    {
+      "id": "france24",
+      "name": "France 24",
+      "homepage": "https://www.france24.com/en",
+      "countryCode": "FR",
+      "isOfficialSource": false
+    },
+    {
+      "id": "euronews",
+      "name": "Euronews",
+      "homepage": "https://www.euronews.com",
+      "countryCode": "FR",
+      "isOfficialSource": false
+    },
+    {
+      "id": "economist",
+      "name": "The Economist",
+      "homepage": "https://www.economist.com",
+      "countryCode": "GB",
+      "isOfficialSource": false
+    },
+    {
+      "id": "politico-eu",
+      "name": "Politico Europe",
+      "homepage": "https://www.politico.eu",
+      "countryCode": "BE",
+      "isOfficialSource": false
+    },
+    {
+      "id": "lemonde-en",
+      "name": "Le Monde (English)",
+      "homepage": "https://www.lemonde.fr/en",
+      "countryCode": "FR",
+      "isOfficialSource": false
+    },
+    {
+      "id": "skynews",
+      "name": "Sky News",
+      "homepage": "https://news.sky.com",
+      "countryCode": "GB",
+      "isOfficialSource": false
+    },
+    {
+      "id": "independent",
+      "name": "The Independent",
+      "homepage": "https://www.independent.co.uk",
+      "countryCode": "GB",
+      "isOfficialSource": false
+    },
+    {
+      "id": "telegraph",
+      "name": "The Telegraph",
+      "homepage": "https://www.telegraph.co.uk",
+      "countryCode": "GB",
+      "isOfficialSource": false
+    },
+    {
+      "id": "ft",
+      "name": "Financial Times",
+      "homepage": "https://www.ft.com",
+      "countryCode": "GB",
+      "isOfficialSource": false
+    },
+    {
+      "id": "skysports",
+      "name": "Sky Sports",
+      "homepage": "https://www.skysports.com",
+      "countryCode": "GB",
+      "isOfficialSource": false
+    },
+    {
+      "id": "npr",
+      "name": "NPR",
+      "homepage": "https://www.npr.org",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "nyt",
+      "name": "The New York Times",
+      "homepage": "https://www.nytimes.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "wapo",
+      "name": "The Washington Post",
+      "homepage": "https://www.washingtonpost.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "cnn",
+      "name": "CNN",
+      "homepage": "https://www.cnn.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "abcnews-us",
+      "name": "ABC News (US)",
+      "homepage": "https://abcnews.go.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "cbsnews",
+      "name": "CBS News",
+      "homepage": "https://www.cbsnews.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "nbcnews",
+      "name": "NBC News",
+      "homepage": "https://www.nbcnews.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "foxnews",
+      "name": "Fox News",
+      "homepage": "https://www.foxnews.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "politico",
+      "name": "Politico",
+      "homepage": "https://www.politico.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "thehill",
+      "name": "The Hill",
+      "homepage": "https://thehill.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "cnbc",
+      "name": "CNBC",
+      "homepage": "https://www.cnbc.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "marketwatch",
+      "name": "MarketWatch",
+      "homepage": "https://www.marketwatch.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "wsj",
+      "name": "The Wall Street Journal",
+      "homepage": "https://www.wsj.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "businessinsider",
+      "name": "Business Insider",
+      "homepage": "https://www.businessinsider.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "espn",
+      "name": "ESPN",
+      "homepage": "https://www.espn.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "variety",
+      "name": "Variety",
+      "homepage": "https://variety.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "thr",
+      "name": "The Hollywood Reporter",
+      "homepage": "https://www.hollywoodreporter.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "rollingstone",
+      "name": "Rolling Stone",
+      "homepage": "https://www.rollingstone.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "statnews",
+      "name": "STAT",
+      "homepage": "https://www.statnews.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "theverge",
+      "name": "The Verge",
+      "homepage": "https://www.theverge.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "techcrunch",
+      "name": "TechCrunch",
+      "homepage": "https://techcrunch.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "arstechnica",
+      "name": "Ars Technica",
+      "homepage": "https://arstechnica.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "wired",
+      "name": "Wired",
+      "homepage": "https://www.wired.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "engadget",
+      "name": "Engadget",
+      "homepage": "https://www.engadget.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "9to5mac",
+      "name": "9to5Mac",
+      "homepage": "https://9to5mac.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "macrumors",
+      "name": "MacRumors",
+      "homepage": "https://www.macrumors.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "mittr",
+      "name": "MIT Technology Review",
+      "homepage": "https://www.technologyreview.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "newscientist",
+      "name": "New Scientist",
+      "homepage": "https://www.newscientist.com",
+      "countryCode": "GB",
+      "isOfficialSource": false
+    },
+    {
+      "id": "sciencedaily",
+      "name": "ScienceDaily",
+      "homepage": "https://www.sciencedaily.com",
+      "countryCode": "US",
+      "isOfficialSource": false
+    },
+    {
+      "id": "nature",
+      "name": "Nature",
+      "homepage": "https://www.nature.com",
+      "countryCode": "GB",
+      "isOfficialSource": false
+    },
+    {
+      "id": "conversation-au",
+      "name": "The Conversation",
+      "homepage": "https://theconversation.com",
+      "countryCode": "AU",
+      "isOfficialSource": false
+    },
+    {
+      "id": "toi",
+      "name": "The Times of India",
+      "homepage": "https://timesofindia.indiatimes.com",
+      "countryCode": "IN",
+      "isOfficialSource": false
+    },
+    {
+      "id": "hindustantimes",
+      "name": "Hindustan Times",
+      "homepage": "https://www.hindustantimes.com",
+      "countryCode": "IN",
+      "isOfficialSource": false
+    },
+    {
+      "id": "thehindu",
+      "name": "The Hindu",
+      "homepage": "https://www.thehindu.com",
+      "countryCode": "IN",
+      "isOfficialSource": false
+    },
+    {
+      "id": "indianexpress",
+      "name": "The Indian Express",
+      "homepage": "https://indianexpress.com",
+      "countryCode": "IN",
+      "isOfficialSource": false
+    },
+    {
+      "id": "ndtv",
+      "name": "NDTV",
+      "homepage": "https://www.ndtv.com",
+      "countryCode": "IN",
+      "isOfficialSource": false
+    },
+    {
+      "id": "indiatoday",
+      "name": "India Today",
+      "homepage": "https://www.indiatoday.in",
+      "countryCode": "IN",
+      "isOfficialSource": false
+    },
+    {
+      "id": "economictimes",
+      "name": "The Economic Times",
+      "homepage": "https://economictimes.indiatimes.com",
+      "countryCode": "IN",
+      "isOfficialSource": false
+    },
+    {
+      "id": "livemint",
+      "name": "Mint",
+      "homepage": "https://www.livemint.com",
+      "countryCode": "IN",
+      "isOfficialSource": false
+    },
+    {
+      "id": "moneycontrol",
+      "name": "Moneycontrol",
+      "homepage": "https://www.moneycontrol.com",
+      "countryCode": "IN",
+      "isOfficialSource": false
+    },
+    {
+      "id": "bsindia",
+      "name": "Business Standard",
+      "homepage": "https://www.business-standard.com",
+      "countryCode": "IN",
+      "isOfficialSource": false
+    },
+    {
+      "id": "theprint",
+      "name": "ThePrint",
+      "homepage": "https://theprint.in",
+      "countryCode": "IN",
+      "isOfficialSource": false
+    },
+    {
+      "id": "cricinfo",
+      "name": "ESPNcricinfo",
+      "homepage": "https://www.espncricinfo.com",
+      "countryCode": "IN",
+      "isOfficialSource": false
+    },
+    {
+      "id": "smh",
+      "name": "The Sydney Morning Herald",
+      "homepage": "https://www.smh.com.au",
+      "countryCode": "AU",
+      "isOfficialSource": false
+    },
+    {
+      "id": "theage",
+      "name": "The Age",
+      "homepage": "https://www.theage.com.au",
+      "countryCode": "AU",
+      "isOfficialSource": false
+    },
+    {
+      "id": "newscomau",
+      "name": "news.com.au",
+      "homepage": "https://www.news.com.au",
+      "countryCode": "AU",
+      "isOfficialSource": false
+    },
+    {
+      "id": "sbs",
+      "name": "SBS News",
+      "homepage": "https://www.sbs.com.au/news",
+      "countryCode": "AU",
+      "isOfficialSource": false
+    },
+    {
+      "id": "9news",
+      "name": "9News",
+      "homepage": "https://www.9news.com.au",
+      "countryCode": "AU",
+      "isOfficialSource": false
+    },
+    {
+      "id": "ctv",
+      "name": "CTV News",
+      "homepage": "https://www.ctvnews.ca",
+      "countryCode": "CA",
+      "isOfficialSource": false
+    },
+    {
+      "id": "globalnews",
+      "name": "Global News",
+      "homepage": "https://globalnews.ca",
+      "countryCode": "CA",
+      "isOfficialSource": false
+    },
+    {
+      "id": "nationalpost",
+      "name": "National Post",
+      "homepage": "https://nationalpost.com",
+      "countryCode": "CA",
+      "isOfficialSource": false
+    },
+    {
+      "id": "rnz",
+      "name": "RNZ",
+      "homepage": "https://www.rnz.co.nz",
+      "countryCode": "NZ",
+      "isOfficialSource": false
+    },
+    {
+      "id": "nzherald",
+      "name": "NZ Herald",
+      "homepage": "https://www.nzherald.co.nz",
+      "countryCode": "NZ",
+      "isOfficialSource": false
+    },
+    {
+      "id": "stuff",
+      "name": "Stuff",
+      "homepage": "https://www.stuff.co.nz",
+      "countryCode": "NZ",
+      "isOfficialSource": false
+    },
+    {
+      "id": "rte",
+      "name": "RTÉ News",
+      "homepage": "https://www.rte.ie/news",
+      "countryCode": "IE",
+      "isOfficialSource": false
+    },
+    {
+      "id": "cna",
+      "name": "CNA",
+      "homepage": "https://www.channelnewsasia.com",
+      "countryCode": "SG",
+      "isOfficialSource": false
+    },
+    {
+      "id": "straitstimes",
+      "name": "The Straits Times",
+      "homepage": "https://www.straitstimes.com",
+      "countryCode": "SG",
+      "isOfficialSource": false
+    },
+    {
+      "id": "scmp",
+      "name": "South China Morning Post",
+      "homepage": "https://www.scmp.com",
+      "countryCode": "HK",
+      "isOfficialSource": false
+    },
+    {
+      "id": "japantimes",
+      "name": "The Japan Times",
+      "homepage": "https://www.japantimes.co.jp",
+      "countryCode": "JP",
+      "isOfficialSource": false
+    },
+    {
+      "id": "nikkeiasia",
+      "name": "Nikkei Asia",
+      "homepage": "https://asia.nikkei.com",
+      "countryCode": "JP",
+      "isOfficialSource": false
+    },
+    {
+      "id": "arabnews",
+      "name": "Arab News",
+      "homepage": "https://www.arabnews.com",
+      "countryCode": "SA",
+      "isOfficialSource": false
+    },
+    {
+      "id": "thenational",
+      "name": "The National",
+      "homepage": "https://www.thenationalnews.com",
+      "countryCode": "AE",
+      "isOfficialSource": false
+    },
+    {
+      "id": "timesofisrael",
+      "name": "The Times of Israel",
+      "homepage": "https://www.timesofisrael.com",
+      "countryCode": "IL",
+      "isOfficialSource": false
+    },
+    {
+      "id": "news24",
+      "name": "News24",
+      "homepage": "https://www.news24.com",
+      "countryCode": "ZA",
+      "isOfficialSource": false
+    },
+    {
+      "id": "allafrica",
+      "name": "AllAfrica",
+      "homepage": "https://allafrica.com",
+      "countryCode": "ZA",
       "isOfficialSource": false
     }
   ],
@@ -308,6 +840,2035 @@
       },
       "origin": "catalogue",
       "attribution": "DW",
+      "topicHint": "world"
+    },
+    {
+      "id": "aljazeera-all",
+      "publisherID": "aljazeera",
+      "url": "https://www.aljazeera.com/xml/rss/all.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "QA",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Al Jazeera",
+      "topicHint": "world"
+    },
+    {
+      "id": "france24-en",
+      "publisherID": "france24",
+      "url": "https://www.france24.com/en/rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "FR",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "France 24",
+      "topicHint": "world"
+    },
+    {
+      "id": "euronews-all",
+      "publisherID": "euronews",
+      "url": "https://www.euronews.com/rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "FR",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Euronews",
+      "topicHint": "world"
+    },
+    {
+      "id": "economist-latest",
+      "publisherID": "economist",
+      "url": "https://www.economist.com/latest/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Economist",
+      "topicHint": "world"
+    },
+    {
+      "id": "politico-eu-all",
+      "publisherID": "politico-eu",
+      "url": "https://www.politico.eu/feed/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "BE",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Politico Europe",
+      "topicHint": "politics"
+    },
+    {
+      "id": "lemonde-en-une",
+      "publisherID": "lemonde-en",
+      "url": "https://www.lemonde.fr/en/rss/une.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "FR",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Le Monde (English)",
+      "topicHint": "world"
+    },
+    {
+      "id": "bbc-top",
+      "publisherID": "bbc",
+      "url": "https://feeds.bbci.co.uk/news/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "BBC News"
+    },
+    {
+      "id": "bbc-uk",
+      "publisherID": "bbc",
+      "url": "https://feeds.bbci.co.uk/news/uk/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "BBC News"
+    },
+    {
+      "id": "bbc-business",
+      "publisherID": "bbc",
+      "url": "https://feeds.bbci.co.uk/news/business/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "BBC News",
+      "topicHint": "business"
+    },
+    {
+      "id": "bbc-tech",
+      "publisherID": "bbc",
+      "url": "https://feeds.bbci.co.uk/news/technology/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "BBC News",
+      "topicHint": "technology"
+    },
+    {
+      "id": "bbc-science",
+      "publisherID": "bbc",
+      "url": "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "BBC News",
+      "topicHint": "science"
+    },
+    {
+      "id": "bbc-health",
+      "publisherID": "bbc",
+      "url": "https://feeds.bbci.co.uk/news/health/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "BBC News",
+      "topicHint": "health"
+    },
+    {
+      "id": "bbc-entertainment",
+      "publisherID": "bbc",
+      "url": "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "BBC News",
+      "topicHint": "entertainment"
+    },
+    {
+      "id": "bbc-sport",
+      "publisherID": "bbc",
+      "url": "https://feeds.bbci.co.uk/sport/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "BBC News",
+      "topicHint": "sport"
+    },
+    {
+      "id": "bbc-africa",
+      "publisherID": "bbc",
+      "url": "https://feeds.bbci.co.uk/news/world/africa/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "BBC News",
+      "topicHint": "world"
+    },
+    {
+      "id": "bbc-asia",
+      "publisherID": "bbc",
+      "url": "https://feeds.bbci.co.uk/news/world/asia/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "BBC News",
+      "topicHint": "world"
+    },
+    {
+      "id": "bbc-india",
+      "publisherID": "bbc",
+      "url": "https://feeds.bbci.co.uk/news/world/asia/india/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "BBC News"
+    },
+    {
+      "id": "guardian-uk",
+      "publisherID": "guardian",
+      "url": "https://www.theguardian.com/uk/rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Guardian"
+    },
+    {
+      "id": "guardian-us",
+      "publisherID": "guardian",
+      "url": "https://www.theguardian.com/us/rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Guardian"
+    },
+    {
+      "id": "guardian-au",
+      "publisherID": "guardian",
+      "url": "https://www.theguardian.com/australia-news/rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Guardian"
+    },
+    {
+      "id": "guardian-tech",
+      "publisherID": "guardian",
+      "url": "https://www.theguardian.com/technology/rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Guardian",
+      "topicHint": "technology"
+    },
+    {
+      "id": "guardian-business",
+      "publisherID": "guardian",
+      "url": "https://www.theguardian.com/business/rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Guardian",
+      "topicHint": "business"
+    },
+    {
+      "id": "guardian-science",
+      "publisherID": "guardian",
+      "url": "https://www.theguardian.com/science/rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Guardian",
+      "topicHint": "science"
+    },
+    {
+      "id": "guardian-environment",
+      "publisherID": "guardian",
+      "url": "https://www.theguardian.com/environment/rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Guardian",
+      "topicHint": "climate"
+    },
+    {
+      "id": "guardian-sport",
+      "publisherID": "guardian",
+      "url": "https://www.theguardian.com/sport/rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Guardian",
+      "topicHint": "sport"
+    },
+    {
+      "id": "guardian-culture",
+      "publisherID": "guardian",
+      "url": "https://www.theguardian.com/culture/rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Guardian",
+      "topicHint": "culture"
+    },
+    {
+      "id": "skynews-home",
+      "publisherID": "skynews",
+      "url": "https://feeds.skynews.com/feeds/rss/home.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Sky News"
+    },
+    {
+      "id": "skynews-world",
+      "publisherID": "skynews",
+      "url": "https://feeds.skynews.com/feeds/rss/world.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Sky News",
+      "topicHint": "world"
+    },
+    {
+      "id": "independent-news",
+      "publisherID": "independent",
+      "url": "https://www.independent.co.uk/news/rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Independent"
+    },
+    {
+      "id": "telegraph-all",
+      "publisherID": "telegraph",
+      "url": "https://www.telegraph.co.uk/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Telegraph"
+    },
+    {
+      "id": "ft-home",
+      "publisherID": "ft",
+      "url": "https://www.ft.com/rss/home",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Financial Times",
+      "topicHint": "business"
+    },
+    {
+      "id": "skysports-news",
+      "publisherID": "skysports",
+      "url": "https://www.skysports.com/rss/12040",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Sky Sports",
+      "topicHint": "sport"
+    },
+    {
+      "id": "npr-news",
+      "publisherID": "npr",
+      "url": "https://feeds.npr.org/1001/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "NPR"
+    },
+    {
+      "id": "npr-world",
+      "publisherID": "npr",
+      "url": "https://feeds.npr.org/1004/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "NPR",
+      "topicHint": "world"
+    },
+    {
+      "id": "npr-business",
+      "publisherID": "npr",
+      "url": "https://feeds.npr.org/1006/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "NPR",
+      "topicHint": "business"
+    },
+    {
+      "id": "npr-science",
+      "publisherID": "npr",
+      "url": "https://feeds.npr.org/1007/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "NPR",
+      "topicHint": "science"
+    },
+    {
+      "id": "npr-health",
+      "publisherID": "npr",
+      "url": "https://feeds.npr.org/1128/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "NPR",
+      "topicHint": "health"
+    },
+    {
+      "id": "nyt-home",
+      "publisherID": "nyt",
+      "url": "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The New York Times"
+    },
+    {
+      "id": "nyt-world",
+      "publisherID": "nyt",
+      "url": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The New York Times",
+      "topicHint": "world"
+    },
+    {
+      "id": "nyt-tech",
+      "publisherID": "nyt",
+      "url": "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The New York Times",
+      "topicHint": "technology"
+    },
+    {
+      "id": "nyt-business",
+      "publisherID": "nyt",
+      "url": "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The New York Times",
+      "topicHint": "business"
+    },
+    {
+      "id": "nyt-science",
+      "publisherID": "nyt",
+      "url": "https://rss.nytimes.com/services/xml/rss/nyt/Science.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The New York Times",
+      "topicHint": "science"
+    },
+    {
+      "id": "nyt-sports",
+      "publisherID": "nyt",
+      "url": "https://rss.nytimes.com/services/xml/rss/nyt/Sports.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The New York Times",
+      "topicHint": "sport"
+    },
+    {
+      "id": "wapo-world",
+      "publisherID": "wapo",
+      "url": "https://feeds.washingtonpost.com/rss/world",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Washington Post",
+      "topicHint": "world"
+    },
+    {
+      "id": "wapo-politics",
+      "publisherID": "wapo",
+      "url": "https://feeds.washingtonpost.com/rss/politics",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Washington Post",
+      "topicHint": "politics"
+    },
+    {
+      "id": "cnn-top",
+      "publisherID": "cnn",
+      "url": "https://rss.cnn.com/rss/edition.rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "CNN"
+    },
+    {
+      "id": "cnn-world",
+      "publisherID": "cnn",
+      "url": "https://rss.cnn.com/rss/edition_world.rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "CNN",
+      "topicHint": "world"
+    },
+    {
+      "id": "abcnews-us-top",
+      "publisherID": "abcnews-us",
+      "url": "https://abcnews.go.com/abcnews/topstories",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "ABC News (US)"
+    },
+    {
+      "id": "cbsnews-latest",
+      "publisherID": "cbsnews",
+      "url": "https://www.cbsnews.com/latest/rss/main",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "CBS News"
+    },
+    {
+      "id": "nbcnews-top",
+      "publisherID": "nbcnews",
+      "url": "https://feeds.nbcnews.com/nbcnews/public/news",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "NBC News"
+    },
+    {
+      "id": "foxnews-latest",
+      "publisherID": "foxnews",
+      "url": "https://moxie.foxnews.com/google-publisher/latest.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Fox News"
+    },
+    {
+      "id": "politico-politics",
+      "publisherID": "politico",
+      "url": "https://rss.politico.com/politics-news.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Politico",
+      "topicHint": "politics"
+    },
+    {
+      "id": "thehill-all",
+      "publisherID": "thehill",
+      "url": "https://thehill.com/feed/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Hill",
+      "topicHint": "politics"
+    },
+    {
+      "id": "cnbc-top",
+      "publisherID": "cnbc",
+      "url": "https://www.cnbc.com/id/100003114/device/rss/rss.html",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "CNBC",
+      "topicHint": "business"
+    },
+    {
+      "id": "marketwatch-top",
+      "publisherID": "marketwatch",
+      "url": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "MarketWatch",
+      "topicHint": "business"
+    },
+    {
+      "id": "wsj-world",
+      "publisherID": "wsj",
+      "url": "https://feeds.content.dowjones.io/public/rss/RSSWorldNews",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Wall Street Journal",
+      "topicHint": "world"
+    },
+    {
+      "id": "wsj-markets",
+      "publisherID": "wsj",
+      "url": "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Wall Street Journal",
+      "topicHint": "business"
+    },
+    {
+      "id": "businessinsider-all",
+      "publisherID": "businessinsider",
+      "url": "https://feeds.businessinsider.com/custom/all",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Business Insider",
+      "topicHint": "business"
+    },
+    {
+      "id": "espn-news",
+      "publisherID": "espn",
+      "url": "https://www.espn.com/espn/rss/news",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "ESPN",
+      "topicHint": "sport"
+    },
+    {
+      "id": "variety-all",
+      "publisherID": "variety",
+      "url": "https://variety.com/feed/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Variety",
+      "topicHint": "entertainment"
+    },
+    {
+      "id": "thr-all",
+      "publisherID": "thr",
+      "url": "https://www.hollywoodreporter.com/feed/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Hollywood Reporter",
+      "topicHint": "entertainment"
+    },
+    {
+      "id": "rollingstone-all",
+      "publisherID": "rollingstone",
+      "url": "https://www.rollingstone.com/feed/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Rolling Stone",
+      "topicHint": "culture"
+    },
+    {
+      "id": "statnews-all",
+      "publisherID": "statnews",
+      "url": "https://www.statnews.com/feed/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "STAT",
+      "topicHint": "health"
+    },
+    {
+      "id": "theverge-all",
+      "publisherID": "theverge",
+      "url": "https://www.theverge.com/rss/index.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Verge",
+      "topicHint": "technology"
+    },
+    {
+      "id": "techcrunch-all",
+      "publisherID": "techcrunch",
+      "url": "https://techcrunch.com/feed/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "TechCrunch",
+      "topicHint": "technology"
+    },
+    {
+      "id": "arstechnica-all",
+      "publisherID": "arstechnica",
+      "url": "https://feeds.arstechnica.com/arstechnica/index",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Ars Technica",
+      "topicHint": "technology"
+    },
+    {
+      "id": "wired-all",
+      "publisherID": "wired",
+      "url": "https://www.wired.com/feed/rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Wired",
+      "topicHint": "technology"
+    },
+    {
+      "id": "engadget-all",
+      "publisherID": "engadget",
+      "url": "https://www.engadget.com/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Engadget",
+      "topicHint": "technology"
+    },
+    {
+      "id": "9to5mac-all",
+      "publisherID": "9to5mac",
+      "url": "https://9to5mac.com/feed/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "9to5Mac",
+      "topicHint": "technology"
+    },
+    {
+      "id": "macrumors-all",
+      "publisherID": "macrumors",
+      "url": "https://feeds.macrumors.com/MacRumors-All",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "MacRumors",
+      "topicHint": "technology"
+    },
+    {
+      "id": "mittr-all",
+      "publisherID": "mittr",
+      "url": "https://www.technologyreview.com/feed/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "MIT Technology Review",
+      "topicHint": "technology"
+    },
+    {
+      "id": "newscientist-home",
+      "publisherID": "newscientist",
+      "url": "https://www.newscientist.com/feed/home/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "New Scientist",
+      "topicHint": "science"
+    },
+    {
+      "id": "sciencedaily-all",
+      "publisherID": "sciencedaily",
+      "url": "https://www.sciencedaily.com/rss/all.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "ScienceDaily",
+      "topicHint": "science"
+    },
+    {
+      "id": "nature-news",
+      "publisherID": "nature",
+      "url": "https://www.nature.com/nature.rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Nature",
+      "topicHint": "science"
+    },
+    {
+      "id": "conversation-au-au",
+      "publisherID": "conversation-au",
+      "url": "https://theconversation.com/au/articles.atom",
+      "kind": "atom",
+      "languageCode": "en",
+      "countryCode": "AU",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Conversation",
+      "topicHint": "science"
+    },
+    {
+      "id": "toi-top",
+      "publisherID": "toi",
+      "url": "https://timesofindia.indiatimes.com/rssfeedstopstories.cms",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "IN",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Times of India"
+    },
+    {
+      "id": "hindustantimes-india",
+      "publisherID": "hindustantimes",
+      "url": "https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "IN",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Hindustan Times"
+    },
+    {
+      "id": "thehindu-national",
+      "publisherID": "thehindu",
+      "url": "https://www.thehindu.com/news/national/feeder/default.rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "IN",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Hindu"
+    },
+    {
+      "id": "indianexpress-all",
+      "publisherID": "indianexpress",
+      "url": "https://indianexpress.com/feed/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "IN",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Indian Express"
+    },
+    {
+      "id": "ndtv-top",
+      "publisherID": "ndtv",
+      "url": "https://feeds.feedburner.com/ndtvnews-top-stories",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "IN",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "NDTV"
+    },
+    {
+      "id": "indiatoday-home",
+      "publisherID": "indiatoday",
+      "url": "https://www.indiatoday.in/rss/home",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "IN",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "India Today"
+    },
+    {
+      "id": "economictimes-top",
+      "publisherID": "economictimes",
+      "url": "https://economictimes.indiatimes.com/rssfeedstopstories.cms",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "IN",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Economic Times",
+      "topicHint": "business"
+    },
+    {
+      "id": "livemint-news",
+      "publisherID": "livemint",
+      "url": "https://www.livemint.com/rss/news",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "IN",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Mint",
+      "topicHint": "business"
+    },
+    {
+      "id": "moneycontrol-latest",
+      "publisherID": "moneycontrol",
+      "url": "https://www.moneycontrol.com/rss/latestnews.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "IN",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Moneycontrol",
+      "topicHint": "business"
+    },
+    {
+      "id": "bsindia-top",
+      "publisherID": "bsindia",
+      "url": "https://www.business-standard.com/rss/home_page_top_stories.rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "IN",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Business Standard",
+      "topicHint": "business"
+    },
+    {
+      "id": "theprint-all",
+      "publisherID": "theprint",
+      "url": "https://theprint.in/feed/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "IN",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "ThePrint"
+    },
+    {
+      "id": "cricinfo-news",
+      "publisherID": "cricinfo",
+      "url": "https://www.espncricinfo.com/rss/content/story/feeds/0.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "IN",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "ESPNcricinfo",
+      "topicHint": "sport"
+    },
+    {
+      "id": "smh-latest",
+      "publisherID": "smh",
+      "url": "https://www.smh.com.au/rss/feed.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "AU",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Sydney Morning Herald"
+    },
+    {
+      "id": "theage-latest",
+      "publisherID": "theage",
+      "url": "https://www.theage.com.au/rss/feed.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "AU",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Age"
+    },
+    {
+      "id": "newscomau-national",
+      "publisherID": "newscomau",
+      "url": "https://www.news.com.au/content-feeds/latest-news-national/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "AU",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "news.com.au"
+    },
+    {
+      "id": "sbs-all",
+      "publisherID": "sbs",
+      "url": "https://www.sbs.com.au/news/feed",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "AU",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "SBS News"
+    },
+    {
+      "id": "9news-all",
+      "publisherID": "9news",
+      "url": "https://www.9news.com.au/rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "AU",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "9News"
+    },
+    {
+      "id": "ctv-top",
+      "publisherID": "ctv",
+      "url": "https://www.ctvnews.ca/rss/ctvnews-ca-top-stories-public-rss-1.822009",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "CA",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "CTV News"
+    },
+    {
+      "id": "globalnews-all",
+      "publisherID": "globalnews",
+      "url": "https://globalnews.ca/feed/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "CA",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Global News"
+    },
+    {
+      "id": "nationalpost-all",
+      "publisherID": "nationalpost",
+      "url": "https://nationalpost.com/feed/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "CA",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "National Post"
+    },
+    {
+      "id": "rnz-national",
+      "publisherID": "rnz",
+      "url": "https://www.rnz.co.nz/rss/national.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "NZ",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "RNZ"
+    },
+    {
+      "id": "nzherald-latest",
+      "publisherID": "nzherald",
+      "url": "https://www.nzherald.co.nz/arc/outboundfeeds/rss/curated/78/?outputType=xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "NZ",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "NZ Herald"
+    },
+    {
+      "id": "stuff-all",
+      "publisherID": "stuff",
+      "url": "https://www.stuff.co.nz/rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "NZ",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Stuff"
+    },
+    {
+      "id": "rte-news",
+      "publisherID": "rte",
+      "url": "https://www.rte.ie/feeds/rss/?index=/news/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "IE",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "RTÉ News"
+    },
+    {
+      "id": "cna-latest",
+      "publisherID": "cna",
+      "url": "https://www.channelnewsasia.com/rssfeeds/8395986",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "SG",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "CNA"
+    },
+    {
+      "id": "straitstimes-singapore",
+      "publisherID": "straitstimes",
+      "url": "https://www.straitstimes.com/news/singapore/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "SG",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Straits Times"
+    },
+    {
+      "id": "scmp-all",
+      "publisherID": "scmp",
+      "url": "https://www.scmp.com/rss/91/feed",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "HK",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "South China Morning Post",
+      "topicHint": "world"
+    },
+    {
+      "id": "japantimes-all",
+      "publisherID": "japantimes",
+      "url": "https://www.japantimes.co.jp/feed/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "JP",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Japan Times"
+    },
+    {
+      "id": "nikkeiasia-all",
+      "publisherID": "nikkeiasia",
+      "url": "https://asia.nikkei.com/rss/feed/nar",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "JP",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Nikkei Asia",
+      "topicHint": "business"
+    },
+    {
+      "id": "arabnews-all",
+      "publisherID": "arabnews",
+      "url": "https://www.arabnews.com/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "SA",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "Arab News"
+    },
+    {
+      "id": "thenational-all",
+      "publisherID": "thenational",
+      "url": "https://www.thenationalnews.com/arc/outboundfeeds/rss/?outputType=xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "AE",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The National"
+    },
+    {
+      "id": "timesofisrael-all",
+      "publisherID": "timesofisrael",
+      "url": "https://www.timesofisrael.com/feed/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "IL",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Times of Israel"
+    },
+    {
+      "id": "news24-top",
+      "publisherID": "news24",
+      "url": "https://feeds.news24.com/articles/news24/TopStories/rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "ZA",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "News24"
+    },
+    {
+      "id": "allafrica-latest",
+      "publisherID": "allafrica",
+      "url": "https://allafrica.com/tools/headlines/rdf/latest/headlines.rdf",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "ZA",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "AllAfrica",
       "topicHint": "world"
     }
   ]
