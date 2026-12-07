@@ -173,6 +173,27 @@ let openFeed = FeedSource(id: "f1", publisherID: "fixture-bank", url: URL(string
         #expect(after.stories.count == 1, "the same event must not split into a duplicate after a relaunch")
     }
 
+    /// Seen on live feeds: one outlet's unrelated features chained into a single "story".
+    @Test func unrelatedFeaturesDoNotSnowball() {
+        var c = StoryClusterer()
+        c.add([
+            article("g1", "Top chefs reveal their emergency store-cupboard favourites", publisher: "guardian", hoursAgo: 5),
+            article("g2", "My off-grid Christmas in northern Spain: a holiday from tradition", publisher: "guardian", hoursAgo: 4),
+            article("g3", "How to spot a fake TV licence renewal email this Christmas", publisher: "guardian", hoursAgo: 3),
+            article("g4", "Political thriller review: wild, weird and leaves you foxed", publisher: "guardian", hoursAgo: 2),
+        ])
+        #expect(c.stories.count == 4)
+    }
+
+    @Test func oneSharedWordIsNotEnough() {
+        var c = StoryClusterer()
+        c.add([
+            article("a", "Trump wins third UK Championship snooker title", publisher: "bbc", hoursAgo: 3),
+            article("b", "Trump demands giant Fed rate cut before expected hike", publisher: "nbc", hoursAgo: 2),
+        ])
+        #expect(c.stories.count == 2, "a shared surname alone must not merge snooker and the Fed")
+    }
+
     @Test func respectsTimeWindow() {
         var clusterer = StoryClusterer()
         clusterer.add([article("old", "Parliament passes budget bill", publisher: "p1", hoursAgo: 80)])

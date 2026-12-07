@@ -36,7 +36,19 @@ public struct StoryClusterer: Sendable {
         public var window: TimeInterval = 36 * 3600
         public var threshold: Double = 0.42
         public var nearDuplicateSimHash: Double = 0.90
-        public var maxKeywords: Int = 40
+        /// Tuned on live feeds with ClusterLab (2026-12-07, 2,343 articles / 72 outlets): a 40-word
+        /// keyword bag let big stories snowball (one "story" swallowed 80 unrelated articles), and one
+        /// outlet's unrelated features chained together. A smaller bag, a two-word anchor and a
+        /// same-outlet penalty stop both without losing real cross-outlet matches.
+        public var maxKeywords: Int = 16
+        /// An article must share at least this many content words with the story (or be a near-copy,
+        /// or have a very close embedding) before the blended score is considered at all.
+        public var minSharedKeywords: Int = 2
+        /// Raw cosine above which an embedding alone anchors a match (paraphrases, other languages).
+        public var strongCosine: Double = 0.86
+        /// Outlets rarely file two different articles on one event within hours; a second article
+        /// from the same outlet needs a clearly better match.
+        public var samePublisherPenalty: Double = 0.10
         public init() {}
     }
 
@@ -110,13 +122,19 @@ public struct StoryClusterer: Sendable {
         let topKeywords = Set(c.keywords.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
                                 .prefix(config.maxKeywords).map(\.key))
         let articleSet = Set(tokens)
+        let shared = articleSet.intersection(topKeywords).count
         // Overlap coefficient is fairer than Jaccard when a short headline meets a large keyword bag.
         let overlap = articleSet.isEmpty || topKeywords.isEmpty ? 0
-            : Double(articleSet.intersection(topKeywords).count) / Double(min(articleSet.count, topKeywords.count))
+            : Double(shared) / Double(min(articleSet.count, topKeywords.count))
+        let cosine: Double? = {
+            guard let v = vector, let centroid = c.centroid else { return nil }
+            return Double(VectorMath.cosine(v, centroid))
+        }()
+        // Anchor: without two shared words or a very close meaning, it's a different story.
+        guard shared >= config.minSharedKeywords || (cosine ?? 0) >= config.strongCosine else { return 0 }
 
         var s: Double
-        if let v = vector, let centroid = c.centroid {
-            let cos = VectorMath.cosine(v, centroid)
+        if let cos = cosine {
             s = 0.5 * overlap + 0.5 * max(0, (cos - 0.3) / 0.7)   // rescale: unrelated news sits ~0.3 cosine
         } else {
             s = overlap
@@ -124,6 +142,7 @@ public struct StoryClusterer: Sendable {
         let sharedCountry = !Set(article.countryCodes).isDisjoint(with: c.story.countryCodes)
         let bothHaveCountries = !article.countryCodes.isEmpty && !c.story.countryCodes.isEmpty
         if sharedCountry { s += 0.05 } else if bothHaveCountries { s -= 0.10 }
+        if c.story.publisherIDs.contains(article.publisherID) { s -= config.samePublisherPenalty }
         return min(1, max(0, s))
     }
 

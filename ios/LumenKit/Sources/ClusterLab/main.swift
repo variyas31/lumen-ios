@@ -72,16 +72,26 @@ func suspect(_ s: Story) -> Bool {
     return Double(weak) / Double(max(pairs, 1)) > 0.6
 }
 
-print("| Threshold | Stories | Multi-outlet | Largest | Suspect merges |")
+print("| Config | Stories | Multi-outlet | Largest | Suspect merges |")
 print("|---|---|---|---|---|")
 var detail: StoryClusterer?
-for t in [0.34, 0.38, 0.42, 0.46, 0.50] {
-    var config = StoryClusterer.Config(); config.threshold = t
+var legacy = StoryClusterer.Config()
+legacy.maxKeywords = 40; legacy.minSharedKeywords = 0; legacy.strongCosine = 2; legacy.samePublisherPenalty = 0
+var configs: [(String, StoryClusterer.Config)] = [("legacy (before 2026-12-07)", legacy)]
+for t in [0.38, 0.42, 0.46] {
+    var c = StoryClusterer.Config(); c.threshold = t
+    configs.append(("current, threshold \(t)", c))
+}
+for k in [12, 24] {
+    var c = StoryClusterer.Config(); c.maxKeywords = k
+    configs.append(("current, \(k) keywords", c))
+}
+for (name, config) in configs {
     var c = StoryClusterer(config: config, embedder: LabEmbedder())
     c.add(recent)
     let multi = c.stories.filter { $0.publisherCount > 1 }
-    print("| \(t) | \(c.stories.count) | \(multi.count) | \(c.stories.map(\.sourceCount).max() ?? 0) | \(c.stories.filter(suspect).count) |")
-    if t == StoryClusterer.Config().threshold { detail = c }
+    print("| \(name) | \(c.stories.count) | \(multi.count) | \(c.stories.map(\.sourceCount).max() ?? 0) | \(c.stories.filter(suspect).count) |")
+    if name == "current, threshold \(StoryClusterer.Config().threshold)" { detail = c }
 }
 if let detail {
     print("\n## Suspect merges at the current threshold\n")
