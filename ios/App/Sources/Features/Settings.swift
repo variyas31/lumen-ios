@@ -65,6 +65,7 @@ struct SettingsView: View {
                     .frame(width: 28, height: 28).background(color, in: .rect(cornerRadius: 7))
             }
         }
+        .accessibilityIdentifier("settings-\(title)")
     }
 }
 
@@ -251,6 +252,7 @@ struct ReadingSettings: View {
                     Text("Never").tag(ReaderSettings.Photos.never)
                 }
                 Toggle("Show the next headline at the bottom", isOn: $m.library.settings.showUpNext)
+                    .accessibilityIdentifier("upNextToggle")
             } header: { Text("Stories") } footer: {
                 Text("Photos only appear from outlets that allow it, credited to them. Outlets you add yourself in News sources show photos too.")
             }
@@ -263,6 +265,7 @@ struct ReadingSettings: View {
                     Text("Simple words").tag(ReaderSettings.Length.simple)
                     Text("Learn from me").tag(ReaderSettings.Length.automatic)
                 }
+                .accessibilityIdentifier("summaryStylePicker")
                 Picker("Summary language", selection: $m.library.settings.summaryLanguage) {
                     ForEach(languages, id: \.self) { code in
                         Text(code.isEmpty ? "Same as iPhone" : (Locale.current.localizedString(forLanguageCode: code) ?? code)).tag(code)

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import LumenCore
 import LumenDesign
 
@@ -225,7 +226,11 @@ struct StoryPager: View {
                     .background(.regularMaterial, in: .capsule)
                     .padding(.horizontal, Tokens.Space.lg).padding(.bottom, Tokens.Space.xl)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .task(id: s.id) { try? await Task.sleep(for: .seconds(4)); withAnimation { lessToast = nil } }
+                    .task(id: s.id) {
+                        // Long enough to reach Undo with VoiceOver or Switch Control.
+                        let secs: Double = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning ? 20 : (TestMode.isOn ? 15 : 6)
+                        try? await Task.sleep(for: .seconds(secs)); withAnimation { lessToast = nil }
+                    }
                 }
             }
             .sheet(item: $reasonFor) { LessLikeThisSheet(story: $0) }

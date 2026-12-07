@@ -74,7 +74,8 @@ jobs:
           UDID=$(../scripts/ci_pick_sim.sh "iPhone 17" "iPhone 17 Pro" "iPhone 18 Pro")
           xcodebuild test-without-building -project Lumen.xcodeproj -scheme Lumen -configuration DebugFree \
             -destination "id=$UDID" -derivedDataPath ../DerivedData -resultBundlePath ../results/iphone17.xcresult $XCB_FLAGS \
-            2>&1 | tee ../uitest-iphone17.log | grep -E "Test (Case|Suite).*(passed|failed)|error:|\*\* TEST" 
+            2>&1 | tee ../uitest-iphone17.log | grep -E "Test (Case|Suite).*(passed|failed)|error:|\*\* TEST" \
+            || { sed -n '/UI-HIERARCHY-BEGIN/,/UI-HIERARCHY-END/p' ../uitest-iphone17.log | head -400; exit 1; } 
       - name: UI + screenshot tests on iPhone Duo
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ios
@@ -86,7 +87,8 @@ jobs:
           fi
           xcodebuild test-without-building -project Lumen.xcodeproj -scheme Lumen -configuration DebugFree \
             -destination "id=$UDID" -derivedDataPath ../DerivedData -resultBundlePath ../results/iphoneduo.xcresult $XCB_FLAGS \
-            2>&1 | tee ../uitest-duo.log | grep -E "Test (Case|Suite).*(passed|failed)|error:|\*\* TEST"
+            2>&1 | tee ../uitest-duo.log | grep -E "Test (Case|Suite).*(passed|failed)|error:|\*\* TEST" \
+            || { sed -n '/UI-HIERARCHY-BEGIN/,/UI-HIERARCHY-END/p' ../uitest-duo.log | head -400; exit 1; }
       - name: Export screenshots
         if: always() && hashFiles('results/**') != ''
         run: |

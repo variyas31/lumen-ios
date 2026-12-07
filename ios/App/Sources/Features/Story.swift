@@ -556,7 +556,6 @@ struct StoryDetailView: View {
                 .accessibilityLabel("Close")
                 .accessibilityIdentifier("closeStory")
         }
-        .accessibilityIdentifier("storyDetail")
         .opensLinks($link)
         .task(id: "\(story.id)-\(mode.rawValue)") { summary = await model.summary(for: story, mode: mode) }
         .onDisappear { model.markSeen(story) }

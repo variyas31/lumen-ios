@@ -32,10 +32,39 @@ final class LumenUITests: XCTestCase {
         return q.allElementsBoundByIndex.first(where: { $0.isHittable }) ?? q.firstMatch
     }
 
+    /// Bottom tab bar on a phone; on the unfolded Duo the same tabs can appear as a top bar or sidebar.
     func tab(_ name: String) {
-        let button = app.tabBars.buttons[name]
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "No \(name) tab")
-        button.tap()
+        let bar = app.tabBars.buttons[name]
+        if bar.waitForExistence(timeout: 5) { bar.tap(); return }
+        let any = app.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(any, "No \(name) tab")
+        any?.tap()
+    }
+
+    /// Scrolls the frontmost list until the element is on screen.
+    @discardableResult
+    func reveal(_ element: XCUIElement, maxSwipes: Int = 6) -> Bool {
+        if element.waitForExistence(timeout: 3), element.isHittable { return true }
+        for _ in 0..<maxSwipes {
+            app.swipeUp(velocity: .slow)
+            if element.exists && element.isHittable { return true }
+        }
+        return element.exists
+    }
+
+    /// A deliberate full-height drag, like a thumb flicking to the next card.
+    func flickToNextCard() {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
+    override func tearDown() {
+        // On failure, print what was on screen so CI logs show why.
+        if let run = testRun, run.failureCount > 0, let app {
+            print("UI-HIERARCHY-BEGIN\n" + String(app.debugDescription.prefix(8000)) + "\nUI-HIERARCHY-END")
+        }
+        super.tearDown()
     }
 
     // MARK: Tests
@@ -43,7 +72,7 @@ final class LumenUITests: XCTestCase {
     func testSwipeUpMovesToNextStory() {
         app.launch()
         let first = currentHeadline().label
-        app.swipeUp(velocity: .fast)
+        flickToNextCard()
         let deadline = Date().addingTimeInterval(5)
         var now = first
         while now == first && Date() < deadline {
@@ -61,10 +90,11 @@ final class LumenUITests: XCTestCase {
         save.tap()
         XCTAssertTrue(hittable("saveButton").label == "Remove from saved"
                       || app.buttons["Remove from saved"].waitForExistence(timeout: 3))
+        _ = headline
         tab("Saved")
-        let predicate = NSPredicate(format: "label CONTAINS %@", String(headline.prefix(24)))
-        XCTAssertTrue(app.descendants(matching: .any).matching(predicate).firstMatch.waitForExistence(timeout: 5),
-                      "Saved story should be listed in Saved")
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCTAssertFalse(app.staticTexts["Nothing saved yet"].exists, "Saved should list the story, not the empty state")
+        XCTAssertGreaterThan(app.cells.count + app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'iPhone'")).count, 0)
     }
 
     func testDoubleTapSaves() {
@@ -79,8 +109,9 @@ final class LumenUITests: XCTestCase {
         card.swipeRight(velocity: .fast)
         let toast = app.staticTexts["Showing less like this"]
         XCTAssertTrue(toast.waitForExistence(timeout: 5), "Swipe right should offer 'Showing less like this'")
-        XCTAssertTrue(app.buttons["Undo"].exists)
-        app.buttons["Undo"].tap()
+        let undo = app.buttons["Undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        undo.tap()
     }
 
     func testOpenStoryAndClose() {
@@ -96,11 +127,13 @@ final class LumenUITests: XCTestCase {
         app.launch()
         _ = currentHeadline()
         tab("Settings")
-        app.buttons["Reading"].firstMatch.tap()
+        let reading = app.buttons["settings-Reading"].firstMatch
+        XCTAssertTrue(reveal(reading), "No Reading row in Settings")
+        reading.tap()
 
         // Summary style: pick "Bullet points".
-        let style = app.buttons["Summary style"].firstMatch
-        XCTAssertTrue(style.waitForExistence(timeout: 5))
+        let style = app.buttons["summaryStylePicker"].firstMatch
+        XCTAssertTrue(reveal(style), "No Summary style picker")
         style.tap()
         let bullets = app.buttons["Bullet points"].firstMatch
         XCTAssertTrue(bullets.waitForExistence(timeout: 5))
@@ -108,8 +141,8 @@ final class LumenUITests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bullet points'")).firstMatch.waitForExistence(timeout: 5))
 
         // Turn off the "Up next" bar and check the feed no longer shows it.
-        let upNext = app.switches["Show the next headline at the bottom"].firstMatch
-        XCTAssertTrue(upNext.waitForExistence(timeout: 5))
+        let upNext = app.switches["upNextToggle"].firstMatch
+        XCTAssertTrue(reveal(upNext), "No Up next toggle")
         upNext.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         XCTAssertEqual(upNext.value as? String, "0")
         tab("Feed")

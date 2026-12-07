@@ -41,14 +41,16 @@ final class ScreenshotTests: XCTestCase {
                 open.tap()
                 _ = app.staticTexts["Timeline"].waitForExistence(timeout: 5)
                 snap(app, "\(v.name)-02-story")
-                app.buttons.matching(identifier: "closeStory").firstMatch.tap()
+                let close = app.buttons.matching(identifier: "closeStory").firstMatch
+                if close.waitForExistence(timeout: 3) { close.tap() } else { app.swipeDown(velocity: .fast) }
             }
             for (i, tab) in ["Explore", "Finance", "Saved", "Settings"].enumerated() {
-                let b = app.tabBars.buttons[tab]
-                if b.waitForExistence(timeout: 5) { b.tap(); snap(app, "\(v.name)-0\(i + 3)-\(tab.lowercased())") }
+                let bar = app.tabBars.buttons[tab]
+                let b = bar.waitForExistence(timeout: 3) ? bar : app.buttons.matching(NSPredicate(format: "label == %@", tab)).firstMatch
+                if b.exists { b.tap(); snap(app, "\(v.name)-0\(i + 3)-\(tab.lowercased())") }
             }
-            if app.buttons["Reading"].firstMatch.exists {
-                app.buttons["Reading"].firstMatch.tap()
+            if app.buttons["settings-Reading"].firstMatch.exists {
+                app.buttons["settings-Reading"].firstMatch.tap()
                 snap(app, "\(v.name)-07-settings-reading")
             }
             app.terminate()
