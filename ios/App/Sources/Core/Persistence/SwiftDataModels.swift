@@ -142,6 +142,6 @@ enum PersistenceFactory {
                                                          LumenSchemaV1.FollowRecord.self, LumenSchemaV1.AssistantActionRecord.self]),
                                          cloudKitDatabase: iCloudSync ? .automatic : .none)
         return try ModelContainer(for: Schema(versionedSchema: LumenSchemaV1.self),
-                                  migrationPlan: LumenMigrationPlan, configurations: cache, library)
+                                  migrationPlan: LumenMigrationPlan.self, configurations: cache, library)
     }
 }
