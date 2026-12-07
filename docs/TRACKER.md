@@ -63,6 +63,22 @@ Legend: ✅ done and tested here · 🟡 written, not yet compiled (needs Xcode 
 - [x] Brand "Last Line" wired (app icon, launch screen, mark, wordmark); display name in one build setting
 - [x] Fixed watchdog kill on backgrounding (capability probe loaded language models on the main thread)
 
+## Plan from the build 11 audit (adopted 7 Dec): builds 12-18
+Owner decisions: tabs Today / Explore / Ask / Library (Finance inside Explore, Settings behind the profile button);
+keep swipe-right "less like this" + Undo and pinch-to-length (a visible length control may be added alongside);
+keep the Last Line logo colours. Batches 2-4 below are folded into these builds.
+
+| Build | Theme | Scope | Status |
+|---|---|---|---|
+| 12 | Adaptive UI foundations | Shared story selection across layouts; landscape/unfolded = headline list + reader, no sheet over the reader; LayoutPlan passed to every pane, reading width enforced; new tabs; rotation tests | Done (first pass), verify on Duo hardware |
+| 12 | Ask fixes (from audit) | FactGuard ignores [n] citations; AIRouter + per-outlet AI permission on Ask; conversation memory; hybrid retrieval (BM25 + embeddings + names; "today" narrows time); structured answers with sources, limits, follow-ups, real progress, stop; typed app actions with confirmation | Done |
+| 13 | Companion intelligence | Model tool-calling for AppTools (beyond the rule parser); claim-relationship checks (direction, from/to, who did what); answer evaluation suite (AU/IN/UK/US, multilingual, multi-turn, prompt-injection) in CI; persistent conversations in Library | Next |
+| 14 | Event intelligence | Persistent events beyond 72 h (7-30 day permitted archive); "What changed", "Why it matters", compare outlets, background, who's who; source independence vs syndication; corrections; summary invalidation when evidence changes | Planned |
+| 15 | Visual experience | Today as an edition (briefings, top, for you, developing, caught-up); Immersive / Magazine / Compact modes; Explore visual (trending, country editions, collections, semantic search); Library (collections, history, followed events, saved conversations); searchable Settings; Dynamic Type without clipping; screenshot baselines | Planned |
+| 16 | Personal intelligence | Interest vs importance split (adjustable mix); better dwell signals; News DNA control centre; Catch me up 2/5/10/15 min with audio, progress and skip; translation | Planned |
+| 17 | Platform | Widgets refresh, App Intents/Siri, Spotlight, Live Activities, Focus filters, Watch, optional iCloud sync | Planned |
+| 18 | Commercial readiness | Publisher permissions (Phase 0 emails), StoreKit 2, privacy labels, performance targets (cached launch < 1 s, retrieval < 500 ms), TestFlight | Planned |
+
 ## Approved 7 Dec, to build (batches 2-4)
 - [ ] Batch 2: swipe-to-teach reasons inline, share cards, coverage-gap label, plain numbers, topic packs, morning paper, weekly recap, then-vs-now timeline slider
 - [ ] Batch 3: Live Activities (local updates only, no push), Spotlight + Siri, Focus filters, StandBy, who's who cards, map stories, Finance "why it moved", correction alerts
