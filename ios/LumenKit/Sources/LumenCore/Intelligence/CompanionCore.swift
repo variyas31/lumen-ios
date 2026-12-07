@@ -148,8 +148,14 @@ public struct HybridRetriever: Sendable {
             var s = 0.0
             for t in qTerms {
                 guard let f = tf[t].map(Double.init), let d = df[t] else { continue }
-                let idf = log(1 + (n - Double(d) + 0.5) / (Double(d) + 0.5))
-                s += idf * (f * (config.k1 + 1)) / (f + config.k1 * (1 - config.b + config.b * Double(toks.count) / avgLen))
+                let dd: Double = Double(d)
+                let idf: Double = log(1.0 + (n - dd + 0.5) / (dd + 0.5))
+                let k1: Double = config.k1
+                let b: Double = config.b
+                let lenRatio: Double = Double(toks.count) / avgLen
+                let norm: Double = k1 * (1.0 - b + b * lenRatio)
+                let numer: Double = f * (k1 + 1.0)
+                s += idf * numer / (f + norm)
             }
             lexical[i] = s
         }
@@ -161,12 +167,23 @@ public struct HybridRetriever: Sendable {
             let lex = maxLex > 0 ? lexical[i] / maxLex : 0
             var sem = 0.0
             if let qv = queryVector, let dv = vectors[d.articleID] { sem = max(0, (VectorMath.cosine(qv, dv) - 0.3) / 0.7) }
-            let ent = qEntities.isEmpty ? 0 : Double(qEntities.intersection(Self.entities(d.text)).count) / Double(qEntities.count)
-            var relevance = config.lexicalWeight * lex + config.semanticWeight * sem + config.entityWeight * ent
-            if openEnded { relevance = max(relevance, 0.3 + 0.4 * (importance[d.storyID] ?? 0)) }
+            var ent: Double = 0
+            if !qEntities.isEmpty {
+                let shared: Int = qEntities.intersection(Self.entities(d.text)).count
+                ent = Double(shared) / Double(qEntities.count)
+            }
+            let wLex: Double = config.lexicalWeight * lex
+            let wSem: Double = config.semanticWeight * sem
+            let wEnt: Double = config.entityWeight * ent
+            var relevance: Double = wLex + wSem + wEnt
+            if openEnded {
+                let imp: Double = importance[d.storyID] ?? 0
+                relevance = max(relevance, 0.3 + 0.4 * imp)
+            }
             guard relevance >= config.minScore else { continue }
             let ageH = max(0, now.timeIntervalSince(d.publishedAt) / 3600)
-            let score = relevance + config.recencyTieBreak * pow(0.5, ageH / 24)
+            let fresh: Double = pow(0.5, ageH / 24.0)
+            let score: Double = relevance + config.recencyTieBreak * fresh
             var entry = perStory[d.storyID] ?? (0, [])
             entry.score = max(entry.score, score)
             entry.docs.append((score, d))
