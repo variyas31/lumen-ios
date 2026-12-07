@@ -6,7 +6,7 @@ import PackageDescription
 
 let package = Package(
     name: "LumenKit",
-    platforms: [.iOS(.v26), .macOS(.v26)],
+    platforms: [.iOS("26.0"), .macOS("26.0")],   // string form: works with every 6.x toolchain
     products: [
         .library(name: "LumenCore", targets: ["LumenCore"]),
         .library(name: "LumenDesign", targets: ["LumenDesign"]),
