@@ -20,8 +20,9 @@ env:
 jobs:
   core-tests:
     name: LumenKit tests (macOS)
-    # Core logic has no iOS 27 API, so the plentiful macOS 26 runners are enough (Xcode 27 runners queue longer).
-    runs-on: macos-26
+    # macos-26 arm64 runners hit GitHub capacity limits on 2026-12-07 ("job was not acquired"); the
+    # Xcode 27 image has been reliable, so everything runs there.
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -129,7 +130,7 @@ jobs:
     name: Story grouping lab (live feeds)
     # Runs the real clustering on today's feeds at several thresholds and lists suspect merges and
     # likely misses. Informational: read the job summary when tuning.
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 20
     continue-on-error: true
     steps:
