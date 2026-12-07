@@ -24,31 +24,50 @@ struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var lens: FeedLens = .forYou
     @State private var showCatchUp = false
+    /// Sheet-presented story (phone layout only).
     @State private var detail: Story?
+    /// The one current story, shared by every layout: the card on screen in portrait, the selected
+    /// headline and the reader in landscape / unfolded. Rotating or folding keeps it.
+    @State private var selectedID: String?
     @State private var showTips = false
     @Namespace private var zoom
 
+    private var items: [RankedStory] { model.feed(lens) }
+    private var selectedStory: Story? {
+        selectedID.flatMap { id in items.first { $0.story.id == id }?.story } ?? items.first?.story
+    }
+
     var body: some View {
-        AdaptiveContainer {
+        AdaptiveContainer { plan in
             VStack(spacing: 0) {
                 header
                 FeedStrip(lenses: model.lenses, selection: $lens)
                 StatusBanner()
-                StoryPager(lens: lens, items: model.feed(lens), zoom: zoom, onOpen: { detail = $0 })
-                    .id(lens)
-                    .transition(.opacity)
-                    .onChange(of: lens) { Haptics.selection() }
+                Group {
+                    if plan.showsReaderPane {
+                        // Wide: a scannable headline column; the reader beside it shows the selection.
+                        HeadlineList(items: items, selection: $selectedID)
+                    } else {
+                        StoryPager(lens: lens, items: items, zoom: zoom, current: $selectedID, onOpen: { detail = $0 })
+                    }
+                }
+                .id(lens)
+                .transition(.opacity)
             }
             .background(Theme.canvas.ignoresSafeArea())
-        } secondary: {
-            if let d = detail ?? model.feed(lens).first?.story {
-                StoryDetailView(story: d)
+        } secondary: { _ in
+            if let d = selectedStory {
+                StoryDetailView(story: d, showsClose: false)
+                    .id(d.id)
+                    .transition(.opacity)
             } else {
                 EmptyStateView(symbol: "newspaper", title: "Pick a story", message: "It opens here.")
             }
-        } controls: {
-            StoryControls(story: detail ?? model.feed(lens).first?.story)
+        } controls: { _ in
+            StoryControls(story: selectedStory)
         }
+        .animation(.snappy, value: selectedID)
+        .onChange(of: lens) { Haptics.selection(); selectedID = nil }
         .sheet(item: $detail) { story in
             // The detail zooms out of the card it came from.
             StoryDetailView(story: story)
@@ -79,6 +98,7 @@ struct HomeView: View {
             }
             .buttonStyle(LampButtonStyle(compact: true))
             .accessibilityHint("The most important stories in the time you have")
+            ProfileButton()
         }
         .padding(.horizontal, Tokens.Space.lg)
         .padding(.top, Tokens.Space.sm)
@@ -151,9 +171,10 @@ struct StoryPager: View {
     let lens: FeedLens
     let items: [RankedStory]
     let zoom: Namespace.ID
+    /// Shared with HomeView so the same story stays current across rotation and folding.
+    @Binding var current: String?
     var onOpen: (Story) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var current: String?
     @State private var enteredAt = Date()
     @State private var lessToast: Story?
     @State private var reasonFor: Story?
@@ -352,5 +373,44 @@ struct LoadingSpectrum: View {
             }
         }
         .accessibilityLabel("Loading")
+    }
+}
+
+
+/// Landscape / unfolded: headlines to scan, one selected; the reader beside it follows.
+struct HeadlineList: View {
+    @Environment(AppModel.self) private var model
+    let items: [RankedStory]
+    @Binding var selection: String?
+
+    var body: some View {
+        let current = selection ?? items.first?.story.id
+        ScrollViewReader { reader in
+            List(items, id: \.story.id) { r in
+                Button {
+                    Haptics.selection()
+                    selection = r.story.id
+                    model.markSeen(r.story)
+                } label: {
+                    StoryRowContent(story: r.story)
+                        .padding(.vertical, Tokens.Space.xs)
+                }
+                .listRowBackground(current == r.story.id ? Theme.accent.opacity(0.12) : Color.clear)
+                .accessibilityAddTraits(current == r.story.id ? .isSelected : [])
+                .accessibilityIdentifier("headlineRow")
+                .swipeActions(edge: .leading) {
+                    Button { Haptics.success(); model.toggleBookmark(r.story) } label: { Label("Save", systemImage: "bookmark") }.tint(Theme.accent)
+                }
+                .swipeActions(edge: .trailing) {
+                    Button { Haptics.firm(); model.record(.disliked, for: r.story) } label: { Label("Less like this", systemImage: "hand.thumbsdown") }
+                }
+                .id(r.story.id)
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .refreshable { await model.refresh(userInitiated: true) }
+            .onAppear { if let id = current { reader.scrollTo(id, anchor: .center) } }
+            .overlay { if items.isEmpty { ContentUnavailableView("Nothing here yet", systemImage: "tray", description: Text("Pull down to check for new stories.")) } }
+        }
     }
 }

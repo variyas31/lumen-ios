@@ -44,15 +44,26 @@ final class ScreenshotTests: XCTestCase {
                 let close = app.buttons.matching(identifier: "closeStory").firstMatch
                 if close.waitForExistence(timeout: 3) { close.tap() } else { app.swipeDown(velocity: .fast) }
             }
-            for (i, tab) in ["Explore", "Finance", "Saved", "Settings"].enumerated() {
+            for (i, tab) in ["Explore", "Ask", "Library"].enumerated() {
                 let bar = app.tabBars.buttons[tab]
                 let b = bar.waitForExistence(timeout: 3) ? bar : app.buttons.matching(NSPredicate(format: "label == %@", tab)).firstMatch
                 if b.exists { b.tap(); snap(app, "\(v.name)-0\(i + 3)-\(tab.lowercased())") }
             }
-            if app.buttons["settings-Reading"].firstMatch.exists {
+            let profile = app.buttons.matching(identifier: "profileButton").allElementsBoundByIndex.first { $0.isHittable }
+            profile?.tap()
+            snap(app, "\(v.name)-06-settings")
+            if app.buttons["settings-Reading"].firstMatch.waitForExistence(timeout: 3) {
                 app.buttons["settings-Reading"].firstMatch.tap()
                 snap(app, "\(v.name)-07-settings-reading")
             }
+            app.terminate()
+
+            // Landscape: headline list + reader.
+            app = launch(v)
+            _ = app.staticTexts.matching(identifier: "storyHeadline").firstMatch.waitForExistence(timeout: 15)
+            XCUIDevice.shared.orientation = .landscapeLeft
+            snap(app, "\(v.name)-11-landscape")
+            XCUIDevice.shared.orientation = .portrait
             app.terminate()
 
             app = launch(v, extra: ["-UITestOnboarding"])

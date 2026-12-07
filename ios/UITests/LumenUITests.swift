@@ -91,7 +91,7 @@ final class LumenUITests: XCTestCase {
         XCTAssertTrue(hittable("saveButton").label == "Remove from saved"
                       || app.buttons["Remove from saved"].waitForExistence(timeout: 3))
         _ = headline
-        tab("Saved")
+        tab("Library")
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         XCTAssertFalse(app.staticTexts["Nothing saved yet"].exists, "Saved should list the story, not the empty state")
         XCTAssertGreaterThan(app.cells.count + app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'iPhone'")).count, 0)
@@ -126,7 +126,7 @@ final class LumenUITests: XCTestCase {
     func testChangeSettings() {
         app.launch()
         _ = currentHeadline()
-        tab("Settings")
+        hittable("profileButton").tap()
         let reading = app.buttons["settings-Reading"].firstMatch
         XCTAssertTrue(reveal(reading), "No Reading row in Settings")
         reading.tap()
@@ -145,9 +145,69 @@ final class LumenUITests: XCTestCase {
         XCTAssertTrue(reveal(upNext), "No Up next toggle")
         upNext.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         XCTAssertEqual(upNext.value as? String, "0")
-        tab("Feed")
+        let back = app.navigationBars.buttons.element(boundBy: 0)
+        if back.exists { back.tap() }
+        let done = app.buttons["Done"].firstMatch
+        if done.waitForExistence(timeout: 3) { done.tap() } else { app.swipeDown(velocity: .fast) }
         _ = currentHeadline()
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Up next'")).firstMatch.exists)
+    }
+
+    // Audit: rotating used to lose the story; wide layouts opened a sheet on top of the reader.
+    func testRotationKeepsTheSameStory() {
+        app.launch()
+        _ = currentHeadline()
+        flickToNextCard()
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        let portraitHeadline = currentHeadline().label
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let row = app.descendants(matching: .any).matching(identifier: "headlineRow").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Landscape should show the headline list")
+        // The reader beside it shows the same story, and no sheet or close button covers it.
+        let inReader = app.staticTexts.matching(NSPredicate(format: "label == %@", portraitHeadline)).firstMatch
+        XCTAssertTrue(inReader.waitForExistence(timeout: 5), "Reader should show the story that was on screen")
+        XCTAssertFalse(app.buttons["closeStory"].exists, "No sheet over the reader pane")
+        // Pick another headline, rotate back: the pager lands on it.
+        let rows = app.descendants(matching: .any).matching(identifier: "headlineRow").allElementsBoundByIndex.filter { $0.isHittable }
+        guard let other = rows.last else { return XCTFail("no rows") }
+        other.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCUIDevice.shared.orientation = .portrait
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        XCTAssertNotEqual(currentHeadline().label, portraitHeadline, "Portrait should continue from the story picked in landscape")
+    }
+
+    func testAskAnswersWithSourcesAndRemembersContext() {
+        app.launch()
+        _ = currentHeadline()
+        tab("Ask")
+        let field = app.descendants(matching: .any).matching(identifier: "askField").firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("What did Apple launch?\n")
+        let citation = app.descendants(matching: .any).matching(identifier: "askCitation").firstMatch
+        XCTAssertTrue(citation.waitForExistence(timeout: 15), "Answers list their sources")
+        // Test mode has AI off: the reason is stated, not hidden.
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "askLimitation").firstMatch.exists)
+        // A follow-up keeps the topic.
+        field.tap()
+        field.typeText("Why does that matter?\n")
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+        let foldable = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'fold'"))
+        XCTAssertGreaterThanOrEqual(foldable.count, 2, "Follow-up answer should still be about the foldable iPhone")
+    }
+
+    func testAskCanChangeTheApp() {
+        app.launch()
+        _ = currentHeadline()
+        tab("Ask")
+        let field = app.descendants(matching: .any).matching(identifier: "askField").firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Show me less sport\n")
+        let answer = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Showing less Sport'")).firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 10))
     }
 
     func testOnboardingToFeed() {

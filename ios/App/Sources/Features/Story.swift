@@ -390,7 +390,10 @@ struct StoryDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let story: Story
+    /// False when shown as a pane beside the headline list (nothing to close).
+    var showsClose = true
     @State private var mode: SummaryMode = .standard
+    @State private var showAsk = false
     @State private var summary: StorySummary?
     @State private var link: URL?
     @State private var showEvidence = false
@@ -435,6 +438,9 @@ struct StoryDetailView: View {
                             Label(saved ? "Saved" : "Save", systemImage: saved ? "bookmark.fill" : "bookmark")
                                 .contentTransition(.symbolEffect(.replace))
                         }
+                        Button { Haptics.tap(); showAsk = true } label: { Label("Ask", systemImage: "sparkles") }
+                            .accessibilityHint("Ask questions about this story")
+                            .accessibilityIdentifier("askAboutStory")
                         if let url = model.articles(of: story).first?.url {
                             ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
                         }
@@ -550,13 +556,22 @@ struct StoryDetailView: View {
         }
         .background(Theme.canvas)
         .overlay(alignment: .topTrailing) {
-            Button { dismiss() } label: { Image(systemName: "xmark") }
-                .buttonStyle(IconButtonStyle())
-                .padding(Tokens.Space.lg)
-                .accessibilityLabel("Close")
-                .accessibilityIdentifier("closeStory")
+            if showsClose {
+                Button { dismiss() } label: { Image(systemName: "xmark") }
+                    .buttonStyle(IconButtonStyle())
+                    .padding(Tokens.Space.lg)
+                    .accessibilityLabel("Close")
+                    .accessibilityIdentifier("closeStory")
+            }
         }
         .opensLinks($link)
+        .sheet(isPresented: $showAsk) {
+            NavigationStack {
+                AskView(about: story)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showAsk = false } } }
+            }
+            .presentationDragIndicator(.visible)
+        }
         .task(id: "\(story.id)-\(mode.rawValue)") { summary = await model.summary(for: story, mode: mode) }
         .onDisappear { model.markSeen(story) }
     }

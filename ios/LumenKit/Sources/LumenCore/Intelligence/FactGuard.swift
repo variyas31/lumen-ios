@@ -20,7 +20,9 @@ public struct FactCheckReport: Codable, Hashable, Sendable {
 
 public enum FactGuard {
     public static func check(summary: String, headline: String = "", sources: [String], wordLimit: Int? = nil) -> FactCheckReport {
-        let generated = headline + "\n" + summary
+        // Citation markers ("[2]", "[1, 3]") point at sources; they are not claims. Remove them
+        // first, or a valid "[2]" fails as an unsupported number when no source contains a 2.
+        let generated = removingCitations(headline + "\n" + summary)
         let sourceText = sources.joined(separator: "\n")
         var issues: [FactCheckReport.Issue] = []
         if summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { issues.append(.empty) }
@@ -49,6 +51,18 @@ public enum FactGuard {
             if words > Int(Double(limit) * 1.25) { issues.append(.overLength(words: words, limit: limit)) }
         }
         return FactCheckReport(issues: issues)
+    }
+
+    /// Ranges of citation markers like [1], [2, 3] or [1][4].
+    public static func citationRanges(in text: String) -> [Range<String.Index>] {
+        guard let re = try? NSRegularExpression(pattern: #"\[\s*\d{1,2}(\s*[,;–-]\s*\d{1,2})*\s*\]"#) else { return [] }
+        return re.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range, in: text) }
+    }
+
+    public static func removingCitations(_ text: String) -> String {
+        var out = text
+        for r in citationRanges(in: text).reversed() { out.replaceSubrange(r, with: "") }
+        return out
     }
 
     static func fold(_ s: String) -> String {

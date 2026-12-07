@@ -13,14 +13,17 @@ struct RootView: View {
             if !model.library.onboarded {
                 OnboardingView().transition(.opacity)
             } else {
+                // Today · Explore · Ask · Library (chosen 2026-12-07). Finance lives at the top of
+                // Explore; Settings opens from the profile button on every tab.
                 TabView(selection: $tab) {
-                    Tab("Feed", systemImage: "newspaper", value: 0) { HomeView() }
-                    Tab("Explore", systemImage: "magnifyingglass", value: 1) { NavigationStack { ExploreView() } }
-                    Tab("Finance", systemImage: "chart.line.uptrend.xyaxis", value: 2) { NavigationStack { FinanceView() } }
-                    Tab("Saved", systemImage: "bookmark", value: 3) { NavigationStack { SavedView() } }
+                    Tab("Today", systemImage: "newspaper", value: 0) { HomeView() }
+                    Tab("Explore", systemImage: "safari", value: 1) { NavigationStack { ExploreView().profileButton() } }
+                    Tab("Ask", systemImage: "sparkles", value: 2) { NavigationStack { AskView().profileButton() } }
+                    Tab("Library", systemImage: "books.vertical", value: 3) { NavigationStack { SavedView().profileButton() } }
                         .badge(model.library.readLater.count)
-                    Tab("Settings", systemImage: "gearshape", value: 4) { NavigationStack { SettingsView() } }
                 }
+                // Bottom tab bar on iPhone; a sidebar / top bar when the unfolded Duo or landscape is wide enough.
+                .tabViewStyle(.sidebarAdaptable)
                 .tabBarMinimizeBehavior(.onScrollDown)
                 .onChange(of: tab) { Haptics.selection() }
                 .transition(.opacity.combined(with: .scale(scale: 1.03)))
@@ -290,10 +293,23 @@ struct ExploreView: View {
                 } footer: { Text("Answers only use stories already on your iPhone, with links to each outlet.") }
             } else {
                 Section {
+                    NavigationLink { FinanceView() } label: {
+                        HStack(spacing: Tokens.Space.md) {
+                            Image(systemName: "chart.line.uptrend.xyaxis").font(.title3.weight(.semibold))
+                                .foregroundStyle(Theme.onAccent).frame(width: 44, height: 44)
+                                .background(Theme.accent, in: .rect(cornerRadius: 10, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Finance").textStyle(Tokens.Typography.headlineSm)
+                                Text("\(model.financeStories.count) market and economy stories, linked to companies")
+                                    .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkSecondary)
+                            }
+                        }
+                        .padding(.vertical, Tokens.Space.xs)
+                    }
+                    .accessibilityIdentifier("exploreFinance")
                     Button { Haptics.tap(); showCatchUp = true } label: {
                         Label("Catch me up", systemImage: "bolt.fill")
                     }
-                    NavigationLink { AskView() } label: { Label("Ask about the news", systemImage: "sparkles") }
                 }
                 let developing = model.ranked.filter { $0.story.sourceCount >= 3 }.prefix(8)
                 if !developing.isEmpty {
@@ -423,65 +439,27 @@ struct AskView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var initialQuestion = ""
-    struct Turn: Identifiable { let id = UUID(); let question: String; var answer: String? }
+    /// Set when opened from a story: the conversation is about that story.
+    var about: Story? = nil
     @State private var question = ""
-    @State private var turns: [Turn] = []
-    let suggestions = ["What happened today?", "What's new in tech?", "Explain the biggest story simply"]
+    @State private var detail: Story?
+    @State private var link: URL?
+    @State private var working: Task<Void, Never>?
+    @FocusState private var focused: Bool
+
+    var suggestions: [String] {
+        about != nil ? ["Why does this matter?", "Explain it simply", "How do the outlets differ?"]
+                     : ["What happened today?", "What's new in tech?", "Explain the biggest story simply"]
+    }
 
     var body: some View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Space.lg) {
-                    if turns.isEmpty {
-                        VStack(alignment: .leading, spacing: Tokens.Space.md) {
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 28, weight: .semibold))
-                                .foregroundStyle(Theme.onAccent)
-                                .frame(width: 60, height: 60)
-                                .background(Theme.accent, in: .circle)
-                            Text("Ask about today's news").textStyle(Tokens.Typography.display).foregroundStyle(Theme.ink)
-                            Text("Answers only use stories already on your iPhone, and list every outlet used.")
-                                .textStyle(Tokens.Typography.body).foregroundStyle(Theme.inkSecondary)
-                            VStack(alignment: .leading, spacing: Tokens.Space.sm) {
-                                ForEach(suggestions, id: \.self) { q in
-                                    Button { send(q) } label: {
-                                        Text(q).textStyle(Tokens.Typography.label).foregroundStyle(Theme.ink)
-                                            .padding(.horizontal, Tokens.Space.lg).frame(minHeight: Tokens.Layout.minTapTarget)
-                                            .background(Theme.surface, in: .capsule)
-                                            .overlay(Capsule().strokeBorder(Theme.hairline))
-                                    }
-                                    .buttonStyle(PressableStyle())
-                                }
-                            }
-                            .padding(.top, Tokens.Space.sm)
-                        }
-                        .padding(.top, Tokens.Space.xl)
-                    }
-                    ForEach(turns) { turn in
-                        VStack(alignment: .leading, spacing: Tokens.Space.sm) {
-                            HStack {
-                                Spacer(minLength: 48)
-                                Text(turn.question).textStyle(Tokens.Typography.body).foregroundStyle(Theme.onAccent)
-                                    .padding(.horizontal, Tokens.Space.lg).padding(.vertical, Tokens.Space.md)
-                                    .background(Theme.accent, in: .rect(cornerRadius: Tokens.Radius.md, style: .continuous))
-                            }
-                            Group {
-                                if let a = turn.answer {
-                                    VStack(alignment: .leading, spacing: Tokens.Space.sm) {
-                                        Text(a).textStyle(Tokens.Typography.summary).foregroundStyle(Theme.ink).textSelection(.enabled)
-                                        Label("Answered from stories on this iPhone", systemImage: "iphone")
-                                            .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
-                                    }
-                                    .transition(.opacity.combined(with: .offset(y: 8)))
-                                } else {
-                                    TypingDots().transition(.opacity)
-                                }
-                            }
-                            .padding(Tokens.Space.lg)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Theme.surface, in: .rect(cornerRadius: Tokens.Radius.md, style: .continuous))
-                        }
-                        .id(turn.id)
+                    if model.askTurns.isEmpty { intro }
+                    ForEach(model.askTurns) { turn in
+                        AskTurnView(turn: turn, onFollowUp: send, onOpen: { detail = $0 }, onLink: { link = $0 })
+                            .id(turn.id)
                     }
                 }
                 .padding(Tokens.Space.lg)
@@ -489,48 +467,207 @@ struct AskView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
-            .onChange(of: turns.count) { if let last = turns.last { withAnimation { reader.scrollTo(last.id, anchor: .top) } } }
+            .onChange(of: model.askTurns.count) { if let last = model.askTurns.last { withAnimation { reader.scrollTo(last.id, anchor: .top) } } }
         }
         .background(Theme.canvas)
-        .safeAreaInset(edge: .bottom) {
-            let empty = question.trimmingCharacters(in: .whitespaces).isEmpty
-            HStack(spacing: Tokens.Space.sm) {
-                TextField("Ask a question", text: $question, axis: .vertical)
-                    .textStyle(Tokens.Typography.body)
-                    .lineLimit(1...4)
-                    .submitLabel(.send)
-                    .onSubmit { send(question) }
-                    .padding(.horizontal, Tokens.Space.lg).padding(.vertical, Tokens.Space.md)
+        .safeAreaInset(edge: .bottom) { composer }
+        .navigationTitle(about == nil ? "Ask" : "Ask about this story")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !model.askTurns.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { working?.cancel(); model.newConversation() } label: { Label("New conversation", systemImage: "square.and.pencil") }
+                }
+            }
+        }
+        .sheet(item: $detail) { StoryDetailView(story: $0).presentationDragIndicator(.visible) }
+        .opensLinks($link)
+        .onAppear {
+            if let about { model.startConversation(about: about) }
+            if !initialQuestion.isEmpty && model.askTurns.isEmpty { send(initialQuestion) }
+        }
+    }
+
+    private var intro: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.md) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(Theme.onAccent)
+                .frame(width: 60, height: 60)
+                .background(Theme.accent, in: .circle)
+            Text(about.map { "Ask about \"\($0.representativeTitle)\"" } ?? "Ask about the news")
+                .textStyle(Tokens.Typography.display).foregroundStyle(Theme.ink)
+            Text("Answers use only stories on your iPhone and show every outlet they came from. You can also say things like \"show me less sport\" or \"dark mode\".")
+                .textStyle(Tokens.Typography.body).foregroundStyle(Theme.inkSecondary)
+            VStack(alignment: .leading, spacing: Tokens.Space.sm) {
+                ForEach(suggestions, id: \.self) { q in SuggestionChip(text: q) { send(q) } }
+            }
+            .padding(.top, Tokens.Space.sm)
+        }
+        .padding(.top, Tokens.Space.xl)
+    }
+
+    private var composer: some View {
+        let empty = question.trimmingCharacters(in: .whitespaces).isEmpty
+        let busy = model.askTurns.last.map { $0.answer == nil } ?? false
+        return HStack(spacing: Tokens.Space.sm) {
+            TextField(model.askTurns.isEmpty ? "Ask a question" : "Ask a follow-up", text: $question, axis: .vertical)
+                .textStyle(Tokens.Typography.body)
+                .lineLimit(1...4)
+                .focused($focused)
+                .submitLabel(.send)
+                .onSubmit { send(question) }
+                .padding(.horizontal, Tokens.Space.lg).padding(.vertical, Tokens.Space.md)
+                .accessibilityIdentifier("askField")
+            if busy {
+                Button { working?.cancel() } label: { Image(systemName: "stop.fill").font(.system(size: 15, weight: .bold)) }
+                    .buttonStyle(IconButtonStyle())
+                    .accessibilityLabel("Stop")
+                    .padding(.trailing, Tokens.Space.xs)
+            } else {
                 Button { send(question) } label: { Image(systemName: "arrow.up").font(.system(size: 17, weight: .bold)) }
                     .buttonStyle(IconButtonStyle(active: !empty, activeColor: Theme.accent, activeForeground: Theme.onAccent))
                     .disabled(empty)
                     .accessibilityLabel("Send")
+                    .accessibilityIdentifier("askSend")
                     .padding(.trailing, Tokens.Space.xs)
             }
-            .background(.regularMaterial, in: .rect(cornerRadius: 26, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Theme.hairline))
-            .padding(.horizontal, Tokens.Space.lg)
-            .padding(.bottom, Tokens.Space.sm)
         }
-        .navigationTitle("Ask")
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear { if !initialQuestion.isEmpty && turns.isEmpty { send(initialQuestion) } }
+        .background(.regularMaterial, in: .rect(cornerRadius: 26, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Theme.hairline))
+        .padding(.horizontal, Tokens.Space.lg)
+        .padding(.bottom, Tokens.Space.sm)
     }
 
     private func send(_ text: String) {
         let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty, turns.last.map({ $0.answer != nil }) ?? true else { return }
+        guard !q.isEmpty, model.askTurns.last.map({ $0.answer != nil }) ?? true else { return }
         question = ""
         Haptics.tap()
-        let turn = Turn(question: q)
-        withAnimation(Motion.spring(Tokens.Motion.smooth, reduceMotion: reduceMotion)) { turns.append(turn) }
-        Task {
+        let turn = AskTurn(question: q)
+        withAnimation(Motion.spring(Tokens.Motion.smooth, reduceMotion: reduceMotion)) { model.askTurns.append(turn) }
+        working = Task {
             let a = await Companion.answer(q, model: model)
-            if let i = turns.firstIndex(where: { $0.id == turn.id }) {
-                withAnimation(Motion.spring(Tokens.Motion.smooth, reduceMotion: reduceMotion)) { turns[i].answer = a }
-                Haptics.success()
+            guard let i = model.askTurns.firstIndex(where: { $0.id == turn.id }) else { return }
+            let final = Task.isCancelled ? CompanionAnswer(kind: .nothingFound, text: "Stopped.") : a
+            withAnimation(Motion.spring(Tokens.Motion.smooth, reduceMotion: reduceMotion)) { model.askTurns[i].answer = final }
+            if !Task.isCancelled { Haptics.success() }
+        }
+    }
+}
+
+/// One question and its structured answer: text, numbered sources, limits, actions, follow-ups.
+struct AskTurnView: View {
+    @Environment(AppModel.self) private var model
+    let turn: AskTurn
+    var onFollowUp: (String) -> Void
+    var onOpen: (Story) -> Void
+    var onLink: (URL) -> Void
+    @State private var confirmed: Set<AppAction> = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.sm) {
+            HStack {
+                Spacer(minLength: 48)
+                Text(turn.question).textStyle(Tokens.Typography.body).foregroundStyle(Theme.onAccent)
+                    .padding(.horizontal, Tokens.Space.lg).padding(.vertical, Tokens.Space.md)
+                    .background(Theme.accent, in: .rect(cornerRadius: Tokens.Radius.md, style: .continuous))
+            }
+            Group {
+                if let a = turn.answer { answer(a).transition(.opacity.combined(with: .offset(y: 8))) }
+                else { AskProgress().transition(.opacity) }
+            }
+            .padding(Tokens.Space.lg)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.surface, in: .rect(cornerRadius: Tokens.Radius.md, style: .continuous))
+        }
+    }
+
+    @ViewBuilder private func answer(_ a: CompanionAnswer) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.md) {
+            if let why = a.limitation {
+                Label(why, systemImage: "info.circle")
+                    .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkSecondary)
+                    .accessibilityIdentifier("askLimitation")
+            }
+            Text(a.text).textStyle(Tokens.Typography.summary).foregroundStyle(Theme.ink).textSelection(.enabled)
+                .accessibilityIdentifier("askAnswer")
+            if !a.actionsDone.isEmpty {
+                Label("Changed for you. You can undo it in Settings.", systemImage: "checkmark.circle.fill")
+                    .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.accent)
+            }
+            ForEach(a.actionsToConfirm, id: \.self) { action in
+                let done = confirmed.contains(action)
+                Button(role: ActionPolicy().risk(of: action) == .confirmDestructive ? .destructive : nil) {
+                    Haptics.firm(); model.perform(action); confirmed.insert(action)
+                } label: {
+                    Label(done ? "Done" : CompanionIntentParser.describe(action), systemImage: done ? "checkmark" : "hand.tap")
+                }
+                .buttonStyle(.bordered)
+                .disabled(done)
+            }
+            if !a.citations.isEmpty {
+                VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+                    Text("Sources").textStyle(Tokens.Typography.kicker).foregroundStyle(Theme.inkTertiary)
+                    ForEach(a.citations) { c in
+                        Button {
+                            if let s = model.story(id: c.storyID) { onOpen(s) } else { onLink(c.url) }
+                        } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: Tokens.Space.sm) {
+                                Text("\(c.index)").textStyle(Tokens.Typography.numeric).foregroundStyle(Theme.accent).frame(minWidth: 18)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(c.title).textStyle(Tokens.Typography.meta).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
+                                    Text("\(c.publisher) · \(c.publishedAt.formatted(.relative(presentation: .named)))")
+                                        .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(PressableStyle())
+                        .accessibilityLabel("Source \(c.index): \(c.title), \(c.publisher)")
+                        .accessibilityIdentifier("askCitation")
+                    }
+                }
+            }
+            if a.kind == .generated {
+                Label("Written by Apple Intelligence on this iPhone. Every number, name and quote was checked against the sources.", systemImage: "checkmark.shield")
+                    .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
+            }
+            if !a.followUps.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Tokens.Space.sm) { ForEach(a.followUps, id: \.self) { f in SuggestionChip(text: f) { onFollowUp(f) } } }
+                }
             }
         }
+    }
+}
+
+/// Honest progress: shows the stage the answer is really at.
+struct AskProgress: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        HStack(spacing: Tokens.Space.sm) {
+            ProgressView()
+            Text(model.askStage).textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkSecondary)
+                .contentTransition(.opacity)
+                .animation(.default, value: model.askStage)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct SuggestionChip: View {
+    let text: String
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text(text).textStyle(Tokens.Typography.label).foregroundStyle(Theme.ink)
+                .padding(.horizontal, Tokens.Space.lg).frame(minHeight: Tokens.Layout.minTapTarget)
+                .background(Theme.surface, in: .capsule)
+                .overlay(Capsule().strokeBorder(Theme.hairline))
+        }
+        .buttonStyle(PressableStyle())
     }
 }
 
@@ -622,8 +759,36 @@ struct SavedView: View {
         } }
         .scrollContentBackground(.hidden)
         .background(Theme.canvas)
-        .navigationTitle("Saved")
+        .navigationTitle("Library")
         .sheet(item: $detail) { StoryDetailView(story: $0) }
         .opensLinks($link)
+    }
+}
+
+
+// MARK: - Profile button (Settings lives here, on every tab)
+
+struct ProfileButton: View {
+    @Environment(AppModel.self) private var model
+    @State private var show = false
+    var body: some View {
+        Button { Haptics.tap(); show = true } label: {
+            Image(systemName: "person.crop.circle").font(.title2)
+        }
+        .accessibilityLabel("Profile and settings")
+        .accessibilityIdentifier("profileButton")
+        .sheet(isPresented: $show) {
+            NavigationStack {
+                SettingsView()
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { show = false } } }
+            }
+            .modifier(AppearanceModifier())
+        }
+    }
+}
+
+extension View {
+    func profileButton() -> some View {
+        toolbar { ToolbarItem(placement: .topBarTrailing) { ProfileButton() } }
     }
 }

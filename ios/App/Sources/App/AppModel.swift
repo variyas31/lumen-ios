@@ -367,6 +367,61 @@ final class AppModel {
 
     func acknowledgeNewStories() { newStoryIDs = [] }
 
+    // MARK: Ask (conversation + app actions)
+
+    /// The current Ask conversation. Kept here, not in a view, so it survives rotation, folding
+    /// and switching tabs.
+    var conversation = Conversation()
+    var askTurns: [AskTurn] = []
+    /// The real stage the current answer is at, shown while waiting.
+    var askStage = "Understanding your question"
+
+    /// Opening Ask from a story starts a conversation about it; opening the Ask tab continues the
+    /// current one.
+    func startConversation(about story: Story) {
+        guard conversation.focusStoryID != story.id else { return }
+        conversation = Conversation(focusStoryID: story.id)
+        askTurns = []
+    }
+
+    func newConversation() {
+        conversation = Conversation()
+        askTurns = []
+    }
+
+    /// Runs one validated action. Only the user's own request reaches here (ActionPolicy checks
+    /// origin); risky actions arrive only after the user tapped to confirm.
+    func perform(_ action: AppAction) {
+        switch action {
+        case .adjustTopic(let t, let delta):
+            library.profile.topic[t, default: 0] += delta * 10
+            if delta < 0 { library.prefs.followedTopics.remove(t) }
+        case .followTopic(let t): library.prefs.followedTopics.insert(t)
+        case .unfollowTopic(let t): library.prefs.followedTopics.remove(t)
+        case .setAppearance(let a): library.settings.appearance = ReaderSettings.Appearance(rawValue: a) ?? .system
+        case .adjustTextSize(let steps):
+            let order: [ReaderSettings.TextSize] = [.smaller, .system, .larger, .largest]
+            let i = order.firstIndex(of: library.settings.textSize) ?? 1
+            library.settings.textSize = order[max(0, min(order.count - 1, i + steps))]
+        case .bookmark(let id): if let s = story(id: id), !isBookmarked(s) { toggleBookmark(s) }
+        case .refreshNews: Task { await refresh(userInitiated: true) }
+        case .deleteReadingHistory: clearReadingHistory()
+        case .resetRecommendations: library.profile.reset()
+        case .setReadingMode(let mode):
+            switch mode {
+            case .bullets: library.settings.length = .bullets
+            case .simple: library.settings.length = .simple
+            case .detailed: library.settings.length = .detailed
+            case .ultra: library.settings.length = .short
+            case .standard: library.settings.length = .standard
+            }
+        default: return
+        }
+        library.assistantAudit.append(ActionAuditEntry(at: Date(), action: action, confirmedByUser: ActionPolicy().risk(of: action) != .safe))
+        rerank()
+        saveLibrary()
+    }
+
     // MARK: Summary quality check (Settings > Troubleshooting)
 
     struct SummaryCheckRow: Sendable, Identifiable {
