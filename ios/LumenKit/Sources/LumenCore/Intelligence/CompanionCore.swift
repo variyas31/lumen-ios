@@ -82,6 +82,9 @@ public struct RetrievalHit: Sendable, Equatable {
     public var score: Double
     /// Up to `perStory` articles from different outlets, best first, so several perspectives are used.
     public var articleIDs: [String]
+    public init(storyID: String, score: Double, articleIDs: [String]) {
+        self.storyID = storyID; self.score = score; self.articleIDs = articleIDs
+    }
 }
 
 /// BM25 over article text + embedding similarity + named-entity match, aggregated per story.
