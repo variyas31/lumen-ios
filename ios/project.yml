@@ -1,0 +1,60 @@
+# XcodeGen spec. On a Mac: `brew install xcodegen && cd ios && xcodegen` -> Lumen.xcodeproj
+name: Lumen
+options:
+  bundleIdPrefix: app.lumen          # placeholder: replace with your reverse-DNS prefix
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    DEVELOPMENT_TEAM: ""              # REQUIRED: your Apple Developer Team ID
+    TARGETED_DEVICE_FAMILY: "1"       # iPhone only
+packages:
+  LumenKit:
+    path: LumenKit
+targets:
+  Lumen:
+    type: application
+    platform: iOS
+    sources: [App/Sources, App/Resources]
+    dependencies:
+      - package: LumenKit
+        product: LumenCore
+      - package: LumenKit
+        product: LumenDesign
+      - target: LumenWidgets
+    entitlements:
+      path: App/Lumen.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.lumen]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Lumen
+        UILaunchScreen: {}
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: true }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIBackgroundModes: [fetch, processing]
+        BGTaskSchedulerPermittedIdentifiers: [app.lumen.refresh]
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [lumen]
+        ITSAppUsesNonExemptEncryption: false
+  LumenWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets/Sources]
+    entitlements:
+      path: Widgets/LumenWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.lumen]
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Lumen Widgets
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+schemes:
+  Lumen:
+    build: { targets: { Lumen: all } }
+    test: { targets: [] }

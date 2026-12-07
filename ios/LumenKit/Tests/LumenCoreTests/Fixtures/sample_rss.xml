@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TEST FIXTURE: synthetic content for unit tests only. Not real news. -->
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Fixture Central Bank - Media Releases</title>
+    <link>https://example.org/</link>
+    <language>en-au</language>
+    <image><title>Logo</title><url>https://example.org/logo.png</url></image>
+    <item>
+      <title>Fixture Bank holds cash rate at 3.60 per cent</title>
+      <link>https://example.org/media-releases/2026/mr-26-30.html?utm_source=rss&amp;utm_medium=feed</link>
+      <guid isPermaLink="false">mr-26-30</guid>
+      <description><![CDATA[<p>At its meeting today, the Board decided to leave the cash rate target unchanged at 3.60 per cent. Inflation was 2.9 per cent over the year to the September quarter.</p>]]></description>
+      <pubDate>Tue, 01 Dec 2026 03:30:00 GMT</pubDate>
+      <dc:creator>Media Office</dc:creator>
+      <media:content url="https://example.org/img/board.jpg" medium="image"/>
+      <category>Monetary Policy</category>
+    </item>
+    <item>
+      <title>Speech: Payments system modernisation</title>
+      <link>https://example.org/speeches/2026/sp-gov-2026-11-28.html</link>
+      <description>A speech on payments &amp; settlement.</description>
+      <pubDate>Sat, 28 Nov 2026 22:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title></title>
+      <link>https://example.org/empty-title</link>
+      <pubDate>Sat, 28 Nov 2026 22:00:00 +0000</pubDate>
+    </item>
+  </channel>
+</rss>

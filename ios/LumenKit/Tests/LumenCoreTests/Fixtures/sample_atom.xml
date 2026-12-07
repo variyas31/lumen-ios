@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TEST FIXTURE: synthetic content for unit tests only. Not real news. -->
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Fixture Government News</title>
+  <updated>2026-12-01T10:00:00Z</updated>
+  <entry>
+    <title>Minister announces £2.5 billion flood defence programme</title>
+    <link rel="alternate" type="text/html" href="https://example.gov/government/news/flood-defence-programme"/>
+    <link rel="enclosure" type="image/jpeg" href="https://example.gov/img/flood.jpg"/>
+    <id>tag:example.gov,2026:news/flood-defence-programme</id>
+    <updated>2026-12-01T09:15:30.250Z</updated>
+    <summary>The programme will protect 200,000 homes in England over six years.</summary>
+    <author><name>Department for Fixture Affairs</name></author>
+    <category term="climate"/>
+  </entry>
+  <entry>
+    <title>Consultation opens on bus fares</title>
+    <link href="https://example.gov/government/consultations/bus-fares"/>
+    <id>tag:example.gov,2026:consultations/bus-fares</id>
+    <updated>2026-11-30T12:00:00+00:00</updated>
+    <summary type="html">&lt;p&gt;Views are sought on capping fares.&lt;/p&gt;</summary>
+  </entry>
+</feed>

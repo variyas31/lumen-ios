@@ -1,0 +1,314 @@
+{
+  "version": 1,
+  "_note": "verified = may ship enabled; needsLegalReview = debug builds only; userAddOnly = never fetched unless the user adds it. Feed URLs were not reachable from the build sandbox: re-verify each before release. Publisher permissions pending: see docs/EXTERNAL_DEPENDENCIES.md.",
+  "publishers": [
+    {
+      "id": "us-federal-reserve",
+      "name": "Federal Reserve Board",
+      "homepage": "https://www.federalreserve.gov",
+      "countryCode": "US",
+      "ownership": "governmentBody",
+      "isOfficialSource": true
+    },
+    {
+      "id": "nasa",
+      "name": "NASA",
+      "homepage": "https://www.nasa.gov",
+      "countryCode": "US",
+      "ownership": "governmentBody",
+      "isOfficialSource": true
+    },
+    {
+      "id": "gov-uk",
+      "name": "GOV.UK",
+      "homepage": "https://www.gov.uk",
+      "countryCode": "GB",
+      "ownership": "governmentBody",
+      "isOfficialSource": true
+    },
+    {
+      "id": "bank-of-england",
+      "name": "Bank of England",
+      "homepage": "https://www.bankofengland.co.uk",
+      "countryCode": "GB",
+      "ownership": "governmentBody",
+      "isOfficialSource": true
+    },
+    {
+      "id": "rba",
+      "name": "Reserve Bank of Australia",
+      "homepage": "https://www.rba.gov.au",
+      "countryCode": "AU",
+      "ownership": "governmentBody",
+      "isOfficialSource": true
+    },
+    {
+      "id": "ecb",
+      "name": "European Central Bank",
+      "homepage": "https://www.ecb.europa.eu",
+      "countryCode": "DE",
+      "ownership": "governmentBody",
+      "isOfficialSource": true
+    },
+    {
+      "id": "bbc",
+      "name": "BBC News",
+      "homepage": "https://www.bbc.co.uk/news",
+      "countryCode": "GB",
+      "ownership": "publicBroadcaster",
+      "isOfficialSource": false
+    },
+    {
+      "id": "guardian",
+      "name": "The Guardian",
+      "homepage": "https://www.theguardian.com",
+      "countryCode": "GB",
+      "ownership": "privateCompany",
+      "isOfficialSource": false
+    },
+    {
+      "id": "abc-au",
+      "name": "ABC News (Australia)",
+      "homepage": "https://www.abc.net.au/news",
+      "countryCode": "AU",
+      "ownership": "publicBroadcaster",
+      "isOfficialSource": false
+    },
+    {
+      "id": "cbc",
+      "name": "CBC News",
+      "homepage": "https://www.cbc.ca/news",
+      "countryCode": "CA",
+      "ownership": "publicBroadcaster",
+      "isOfficialSource": false
+    },
+    {
+      "id": "dw",
+      "name": "Deutsche Welle",
+      "homepage": "https://www.dw.com",
+      "countryCode": "DE",
+      "ownership": "publicBroadcaster",
+      "isOfficialSource": false
+    }
+  ],
+  "feeds": [
+    {
+      "id": "fed-press",
+      "publisherID": "us-federal-reserve",
+      "url": "https://www.federalreserve.gov/feeds/press_all.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "verified",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": true,
+        "aiProcessing": true,
+        "displayImages": false,
+        "offlineCaching": true,
+        "maxSummaryWords": 60
+      },
+      "origin": "catalogue",
+      "attribution": "Source: Federal Reserve Board",
+      "topicHint": "economy",
+      "licenceEvidence": "https://www.federalreserve.gov/disclaimer.htm"
+    },
+    {
+      "id": "nasa-releases",
+      "publisherID": "nasa",
+      "url": "https://www.nasa.gov/news-release/feed/",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "US",
+      "licence": "verified",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": true,
+        "aiProcessing": true,
+        "displayImages": false,
+        "offlineCaching": true,
+        "maxSummaryWords": 60
+      },
+      "origin": "catalogue",
+      "attribution": "Source: NASA",
+      "topicHint": "science",
+      "licenceEvidence": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+    },
+    {
+      "id": "govuk-news",
+      "publisherID": "gov-uk",
+      "url": "https://www.gov.uk/search/news-and-communications.atom",
+      "kind": "atom",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "verified",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": true,
+        "aiProcessing": true,
+        "displayImages": false,
+        "offlineCaching": true,
+        "maxSummaryWords": 60
+      },
+      "origin": "catalogue",
+      "attribution": "Contains public sector information licensed under the Open Government Licence v3.0",
+      "licenceEvidence": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
+    },
+    {
+      "id": "boe-news",
+      "publisherID": "bank-of-england",
+      "url": "https://www.bankofengland.co.uk/rss/news",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "needsLegalReview",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": true,
+        "aiProcessing": true,
+        "displayImages": false,
+        "offlineCaching": true,
+        "maxSummaryWords": 60
+      },
+      "origin": "catalogue",
+      "attribution": "Source: Bank of England",
+      "topicHint": "economy",
+      "licenceEvidence": "https://www.bankofengland.co.uk/legal"
+    },
+    {
+      "id": "rba-media",
+      "publisherID": "rba",
+      "url": "https://www.rba.gov.au/rss/rss-cb-media-releases.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "AU",
+      "licence": "needsLegalReview",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": true,
+        "aiProcessing": true,
+        "displayImages": false,
+        "offlineCaching": true,
+        "maxSummaryWords": 60
+      },
+      "origin": "catalogue",
+      "attribution": "Source: Reserve Bank of Australia",
+      "topicHint": "economy",
+      "licenceEvidence": "https://www.rba.gov.au/copyright/"
+    },
+    {
+      "id": "ecb-press",
+      "publisherID": "ecb",
+      "url": "https://www.ecb.europa.eu/rss/press.html",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "DE",
+      "licence": "needsLegalReview",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": true,
+        "aiProcessing": true,
+        "displayImages": false,
+        "offlineCaching": true,
+        "maxSummaryWords": 60
+      },
+      "origin": "catalogue",
+      "attribution": "Source: European Central Bank",
+      "topicHint": "economy",
+      "licenceEvidence": "https://www.ecb.europa.eu/services/disclaimer/html/index.en.html"
+    },
+    {
+      "id": "bbc-world",
+      "publisherID": "bbc",
+      "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "BBC News",
+      "topicHint": "world"
+    },
+    {
+      "id": "guardian-world",
+      "publisherID": "guardian",
+      "url": "https://www.theguardian.com/world/rss",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "GB",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "The Guardian",
+      "topicHint": "world"
+    },
+    {
+      "id": "abc-au-top",
+      "publisherID": "abc-au",
+      "url": "https://www.abc.net.au/news/feed/51120/rss.xml",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "AU",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "ABC News"
+    },
+    {
+      "id": "cbc-top",
+      "publisherID": "cbc",
+      "url": "https://www.cbc.ca/webfeed/rss/rss-topstories",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "CA",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "CBC News"
+    },
+    {
+      "id": "dw-top",
+      "publisherID": "dw",
+      "url": "https://rss.dw.com/rdf/rss-en-top",
+      "kind": "rss",
+      "languageCode": "en",
+      "countryCode": "DE",
+      "licence": "userAddOnly",
+      "permissions": {
+        "displayHeadline": true,
+        "displayExcerpt": false,
+        "aiProcessing": false,
+        "displayImages": false,
+        "offlineCaching": false
+      },
+      "origin": "catalogue",
+      "attribution": "DW",
+      "topicHint": "world"
+    }
+  ]
+}

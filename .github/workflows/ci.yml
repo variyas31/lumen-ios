@@ -1,0 +1,23 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  core:
+    # LumenKit core logic: parsing, clustering, ranking, fact guard, routing, posture.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+      - name: Design tokens are current and meet WCAG AA
+        run: python3 scripts/gen_tokens.py --check
+      - name: Swift tests
+        working-directory: ios/LumenKit
+        run: swift test --parallel
+  app:
+    # Full app build. Needs Xcode 27.1+ for the iPhone Duo APIs used in Features/Adaptive.swift.
+    runs-on: macos-26
+    needs: core
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install xcodegen
+      - run: cd ios && xcodegen
+      - name: Build for simulator (no signing)
+        run: xcodebuild -project ios/Lumen.xcodeproj -scheme Lumen -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
