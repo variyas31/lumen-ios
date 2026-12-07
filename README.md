@@ -27,3 +27,7 @@ scripts/           token generator + contrast gate
 ```
 
 Fail-safes (crash loops, corruption, offline, AI failures, unsafe links): see [docs/FAIL_SAFES.md](docs/FAIL_SAFES.md).
+
+## Copyright
+
+Copyright (c) 2026 the Last Line project owner. All rights reserved. This repository is public so its builds and tests run on GitHub Actions; no licence is granted to copy, modify or redistribute the code, brand or assets.
