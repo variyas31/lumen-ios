@@ -62,6 +62,16 @@ final class AppModel {
     private func bootstrap(foreground: Bool) async {
         guard !launched else { return }
         launched = true
+        if TestMode.isOn {
+            // UI tests: fixture outlets, a fresh library, nothing read from disk.
+            let fx = TestMode.catalogue()
+            catalogue = fx.feeds
+            publishers = Dictionary(fx.publishers.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            library = TestMode.library()
+            rerank()
+            phase = .ready
+            return
+        }
         if foreground {
             // Written to disk *before* any risky work, so a crash below is detected next launch.
             recovery = LaunchRecorder.begin()
@@ -208,7 +218,7 @@ final class AppModel {
         defer { if phase == .refreshing { phase = previous == .offline ? .offline : .ready } }   // never stuck spinning
 
         let caps = probe.snapshot(userAllowsPCC: allowPrivateCloudCompute)
-        guard caps.networkAvailable else {
+        guard caps.networkAvailable || TestMode.isOn else {
             phase = .offline
             freshness = .offline(since: lastSuccessfulRefresh)
             return
@@ -216,8 +226,10 @@ final class AppModel {
 
         let now = Date()
         let feeds = activeFeeds
-        let results = await fetcher.fetchAll(feeds, userInitiated: userInitiated, background: background,
-                                             deadline: now.addingTimeInterval(budget))
+        let results = TestMode.isOn
+            ? TestMode.fetch(feeds, now: now)
+            : await fetcher.fetchAll(feeds, userInitiated: userInitiated, background: background,
+                                     deadline: now.addingTimeInterval(budget))
         var fresh: [Article] = []
         var errors: [String] = []
         var failures: [FetchFailure] = []
@@ -542,6 +554,7 @@ final class AppModel {
     // MARK: Persistence and recovery
 
     func saveLibrary() {
+        guard !TestMode.isOn else { return }
         libraryGeneration += 1
         let copy = library
         let generation = libraryGeneration
@@ -551,6 +564,7 @@ final class AppModel {
     /// Called when the app goes to the background: settings changed through bindings are saved,
     /// growth is trimmed, and the launch is marked clean.
     func persistNow() async {
+        guard !TestMode.isOn else { return }
         let liveStories = Set(stories.map(\.id))
         library.seen = RetentionPolicy.prune(seen: library.seen, now: Date())
         library.assistantAudit = RetentionPolicy.prune(audit: library.assistantAudit)
@@ -562,7 +576,7 @@ final class AppModel {
     }
 
     private func persist() async {
-        guard recovery < .safeMode else { return }      // safe mode never writes the cache it skipped
+        guard recovery < .safeMode, !TestMode.isOn else { return }      // safe mode never writes the cache it skipped
         summaries = RetentionPolicy.prune(summaries: summaries, liveStoryIDs: Set(stories.map(\.id)))
         await fetcher.forget(except: Set(activeFeeds.map(\.id)))
         var s = LocalStore.Snapshot()

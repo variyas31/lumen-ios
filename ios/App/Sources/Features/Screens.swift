@@ -124,6 +124,7 @@ struct OnboardingView: View {
                                 if topics.contains(t) { topics.remove(t) } else { topics.insert(t) }
                             }
                         }
+                        .accessibilityIdentifier("topic-\(t.rawValue)")
                     }
                 }
             }
@@ -190,6 +191,7 @@ struct OnboardingView: View {
                 .contentTransition(.numericText())
         default:
             Button("Start reading") { finish() }
+                .accessibilityIdentifier("startReading")
                 .buttonStyle(InkButtonStyle())
                 .disabled(countries.isEmpty)
         }

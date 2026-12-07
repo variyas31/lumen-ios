@@ -47,6 +47,16 @@ struct StoryCard: View {
                     .minimumScaleFactor(0.8)
                     .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(.opacity)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("storyHeadline")
+                    .accessibilityHint("Swipe up or down with three fingers for the next story. Actions: save, show less, original article, length.")
+                    .accessibilityAction(named: "Save") { save() }
+                    .accessibilityAction(named: "Show less like this") { onLessLikeThis() }
+                    .accessibilityAction(named: "Read the original article") { if let a = lead { link = a.url } }
+                    .accessibilityAction(named: "More like this") { like() }
+                    .accessibilityAction(named: "Longer summary") { changeLength(longer: true) }
+                    .accessibilityAction(named: "Shorter summary") { changeLength(longer: false) }
+                    .accessibilityAction(named: "All outlets and timeline") { onOpen() }
                 CoverageSpectrum(bands: model.coverage(of: story), height: photo == nil ? 10 : 6, reveal: isCurrent)
                     .padding(.vertical, Tokens.Space.xxs)
                     .onTapGesture { Haptics.tap(); onOpen() }
@@ -103,14 +113,10 @@ struct StoryCard: View {
             if let p = photo, let url = p.imageURL { PhotoViewer(url: url, credit: model.publisherName(p.publisherID)) }
         }
         .opensLinks($link)
-        .accessibilityElement(children: .combine)
-        .accessibilityAction(named: "Save") { save() }
-        .accessibilityAction(named: "Show less like this") { onLessLikeThis() }
-        .accessibilityAction(named: "Read the original article") { if let a = lead { link = a.url } }
-        .accessibilityAction(named: "More like this") { like() }
-        .accessibilityAction(named: "Longer summary") { changeLength(longer: true) }
-        .accessibilityAction(named: "Shorter summary") { changeLength(longer: false) }
-        .accessibilityAction(named: "All outlets and timeline") { onOpen() }
+        // Each control stays reachable on its own (VoiceOver, Switch Control, UI tests); the gesture
+        // shortcuts are offered as actions on the headline, which VoiceOver reads first.
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("storyCard")
         .task(id: "\(story.id)-\(activeMode.rawValue)") {
             summary = await model.summary(for: story, mode: activeMode)
         }
@@ -157,6 +163,7 @@ struct StoryCard: View {
                 }
                 .buttonStyle(IconButtonStyle(active: saved))
                 .accessibilityLabel(saved ? "Remove from saved" : "Save")
+                .accessibilityIdentifier("saveButton")
                 Button { Haptics.soft(); showReasons = true } label: { Image(systemName: "hand.thumbsdown") }
                     .buttonStyle(IconButtonStyle())
                     .accessibilityLabel("Show less like this")
@@ -169,6 +176,7 @@ struct StoryCard: View {
                 Button(story.publisherCount > 1 ? "\(story.publisherCount) outlets" : "Full story") { Haptics.tap(); onOpen() }
                     .buttonStyle(InkButtonStyle())
                     .frame(maxWidth: 150)
+                    .accessibilityIdentifier("openStoryButton")
             }
             HStack(spacing: Tokens.Space.xs) {
                 if let a = lead {
@@ -526,7 +534,9 @@ struct StoryDetailView: View {
                 .buttonStyle(IconButtonStyle())
                 .padding(Tokens.Space.lg)
                 .accessibilityLabel("Close")
+                .accessibilityIdentifier("closeStory")
         }
+        .accessibilityIdentifier("storyDetail")
         .opensLinks($link)
         .task(id: "\(story.id)-\(mode.rawValue)") { summary = await model.summary(for: story, mode: mode) }
         .onDisappear { model.markSeen(story) }
