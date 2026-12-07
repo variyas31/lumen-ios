@@ -20,7 +20,7 @@ struct LumenApp: App {
         DiagnosticsCollector.shared.start()
     }
 
-    static let refreshTaskID = "app.lumen.refresh"   // also listed in Info.plist BGTaskSchedulerPermittedIdentifiers
+    nonisolated static let refreshTaskID = "app.lumen.refresh"   // also listed in Info.plist BGTaskSchedulerPermittedIdentifiers
 
     var body: some Scene {
         WindowGroup {

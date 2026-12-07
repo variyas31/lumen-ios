@@ -243,7 +243,7 @@ public struct MonitoredSummarizer: Summarizing {
     }
 }
 
-public struct RefusalError: Error, Sendable {}
+public struct RefusalError: Error, Sendable { public init() {} }
 
 /// The on-device model can answer with a polite refusal instead of throwing. Such text must never
 /// be shown as a news summary.

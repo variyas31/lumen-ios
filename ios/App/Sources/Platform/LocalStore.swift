@@ -138,7 +138,7 @@ actor LocalStore {
 
     func record(_ level: EventLog.Level, _ area: String, _ message: String) {
         log.record(level, area, message)
-        try? files.save(log, name: "events.json")
+        _ = try? files.save(log, name: "events.json")
     }
 
     func clearLog() {
