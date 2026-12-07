@@ -68,6 +68,15 @@ public struct StoryClusterer: Sendable {
             let vector = embedder?.vector(for: article.analysableText, language: article.languageCode)
 
             var best: (index: Int, score: Double)?
+            // Stories restored from disk have no embedding centroid (vectors aren't persisted). Without
+            // one they could only match on keywords, so after every relaunch the same event split into
+            // duplicates. Rebuild the centroid from the headline the first time it's needed.
+            if vector != nil, let embedder {
+                for i in clusters.indices where clusters[i].centroid == nil
+                    && abs(article.publishedAt.timeIntervalSince(clusters[i].story.lastUpdatedAt)) <= config.window {
+                    clusters[i].centroid = embedder.vector(for: clusters[i].story.representativeTitle, language: article.languageCode)
+                }
+            }
             for (i, c) in clusters.enumerated()
             where abs(article.publishedAt.timeIntervalSince(c.story.lastUpdatedAt)) <= config.window {
                 let s = score(article: article, tokens: tokens, vector: vector, cluster: c)

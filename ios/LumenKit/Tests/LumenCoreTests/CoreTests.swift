@@ -153,6 +153,26 @@ let openFeed = FeedSource(id: "f1", publisherID: "fixture-bank", url: URL(string
         #expect(clusterer.stories.count == 1)
     }
 
+    /// Paraphrases share almost no words; only the embedding links them. Toy embedder: one axis per event.
+    struct EventEmbedder: TextEmbedding {
+        func vector(for text: String, language: String?) -> [Float]? {
+            let t = text.lowercased()
+            if t.contains("rba") || t.contains("reserve bank") || t.contains("rates") { return [1, 0, 0] }
+            if t.contains("cricket") || t.contains("wickets") { return [0, 1, 0] }
+            return [0, 0, 1]
+        }
+    }
+
+    @Test func restoredStoriesStillMatchByMeaning() {
+        let first = article("a1", "Reserve Bank holds cash rate at 3.60 per cent", publisher: "p1", hoursAgo: 3)
+        var before = StoryClusterer(embedder: EventEmbedder())
+        before.add([first])
+        // Relaunch: stories come back from disk without centroids.
+        var after = StoryClusterer(embedder: EventEmbedder(), existing: before.stories)
+        after.add([article("a2", "RBA keeps borrowing costs on hold", publisher: "p2", hoursAgo: 1)])
+        #expect(after.stories.count == 1, "the same event must not split into a duplicate after a relaunch")
+    }
+
     @Test func respectsTimeWindow() {
         var clusterer = StoryClusterer()
         clusterer.add([article("old", "Parliament passes budget bill", publisher: "p1", hoursAgo: 80)])

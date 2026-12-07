@@ -7,9 +7,11 @@ on:
   schedule:
     - cron: "17 6 * * 1"     # Mondays: catches feeds that died during the week
 
+# Each commit gets its own run: Xcode 27 runners queue for a while, so a new push must not
+# cancel a build that is already waiting for one. Pull requests still cancel superseded runs.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Signing is never needed for simulator builds.
@@ -112,9 +114,26 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/check_feeds.py --json feed-check.json --markdown feed-check.md
+      - run: |
+          extra=""; [ -f scripts/feed_candidates.json ] && extra="--candidates scripts/feed_candidates.json"
+          python3 scripts/check_feeds.py --json feed-check.json --markdown feed-check.md $extra
       - run: cat feed-check.md >> "$GITHUB_STEP_SUMMARY"
         if: always()
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: feed-check, path: "feed-check.*" }
+
+  cluster-lab:
+    name: Story grouping lab (live feeds)
+    # Runs the real clustering on today's feeds at several thresholds and lists suspect merges and
+    # likely misses. Informational: read the job summary when tuning.
+    runs-on: macos-26
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run ClusterLab
+        working-directory: ios/LumenKit
+        run: swift run -c release ClusterLab ../App/Resources/feed_catalogue.json | tee ../../clusters.md
+      - run: cat clusters.md >> "$GITHUB_STEP_SUMMARY"
+        if: always()

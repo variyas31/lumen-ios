@@ -20,6 +20,12 @@ let package = Package(
             name: "LumenDesign",
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        // Developer tool: runs story grouping on live feeds (CI job "Story grouping lab"). Not in the app.
+        .executableTarget(
+            name: "ClusterLab",
+            dependencies: ["LumenCore"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
         .testTarget(
             name: "LumenCoreTests",
             dependencies: ["LumenCore", "LumenDesign"],

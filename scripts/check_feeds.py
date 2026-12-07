@@ -51,6 +51,7 @@ def check(feed):
     if head.startswith(b"<!doctype html") or head.startswith(b"<html"):
         out.update(ok=False, problem="HTML page, not a feed")
         return out
+    data = data.lstrip(b"\xef\xbb\xbf").lstrip()       # BOM / leading whitespace (XMLParser on iOS accepts these)
     try:
         root = ET.fromstring(data)
     except ET.ParseError as e:
@@ -99,6 +100,16 @@ def main():
         img = f"{r.get('with_image', 0)}/{r.get('items', 0)}" if r.get("items") else "-"
         newest = f"{r['newest_hours']} h" if r.get("newest_hours") is not None else "-"
         lines.append(f"| {r['id']} | {r.get('status')} | {r.get('items', '-')} | {img} | {newest} | {r.get('problem', '')} |")
+    if "--candidates" in args:
+        cands = json.loads(Path(args[args.index("--candidates") + 1]).read_text())
+        jobs = [{"id": fid, "publisherID": fid, "url": u} for fid, urls in cands.items() for u in urls]
+        with cf.ThreadPoolExecutor(12) as ex:
+            tried = list(ex.map(check, jobs))
+        lines += ["", "## Candidate replacements", "", "| Feed | Candidate | Status | Items | With photos | Newest | Problem |", "|---|---|---|---|---|---|---|"]
+        for r in tried:
+            img = f"{r.get('with_image', 0)}/{r.get('items', 0)}" if r.get("items") else "-"
+            newest = f"{r['newest_hours']} h" if r.get("newest_hours") is not None else "-"
+            lines.append(f"| {r['id']} | {r['url']} | {r.get('status')} | {r.get('items', '-')} | {img} | {newest} | {r.get('problem', '')} |")
     md = "\n".join(lines)
     print(md)
     if "--json" in args:
