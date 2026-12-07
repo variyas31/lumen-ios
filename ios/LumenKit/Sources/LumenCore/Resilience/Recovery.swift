@@ -145,7 +145,7 @@ public enum LinkSafety {
 public enum TokenBudget {
     public static func charsPerToken(language: String?) -> Double {
         let code = String((language ?? "").prefix(2)).lowercased()
-        switch code {
+        return switch code {
         case "zh", "ja", "ko": 1.0
         case "hi", "bn", "ta", "te", "mr", "th", "ar", "fa", "ur", "he", "ru", "uk", "el": 2.0
         default: 3.5
