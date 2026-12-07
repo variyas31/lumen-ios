@@ -99,8 +99,8 @@ struct DiscoverView: View {
             Section("Finance") { NavigationLink("Markets & business news") { FinanceView() } }
             Section("By country (story counts, last 72 h)") {
                 let counts = Dictionary(grouping: model.stories.flatMap { $0.countryCodes }, by: { $0 }).mapValues(\.count)
-                ForEach(counts.sorted { $0.value > $1.value }.prefix(20), id: \.key) { code, n in
-                    LabeledContent(Locale.current.localizedString(forRegionCode: code) ?? code, value: "\(n)")
+                ForEach(Array(counts.sorted { $0.value > $1.value }.prefix(20)), id: \.key) { entry in
+                    LabeledContent(Locale.current.localizedString(forRegionCode: entry.key) ?? entry.key, value: "\(entry.value)")
                 }
             }
             Section("Topics") {
