@@ -34,18 +34,21 @@ public enum VectorMath {
 public struct StoryClusterer: Sendable {
     public struct Config: Sendable {
         public var window: TimeInterval = 36 * 3600
-        public var threshold: Double = 0.42
+        public var threshold: Double = 0.46
         public var nearDuplicateSimHash: Double = 0.90
         /// Tuned on live feeds with ClusterLab (2026-12-07, 2,343 articles / 72 outlets): a 40-word
         /// keyword bag let big stories snowball (one "story" swallowed 80 unrelated articles), and one
         /// outlet's unrelated features chained together. A smaller bag, a two-word anchor and a
-        /// same-outlet penalty stop both without losing real cross-outlet matches.
+        /// same-outlet penalty stop both without losing real cross-outlet matches. Lab result on 2,354
+        /// live articles: legacy 180 multi-outlet stories / largest 78 / 23 suspect merges; these
+        /// settings at 0.46: 184 / 36 / 11. NLEmbedding cosines run high for unrelated features, so
+        /// embedding-only anchoring needs 0.92.
         public var maxKeywords: Int = 16
         /// An article must share at least this many content words with the story (or be a near-copy,
         /// or have a very close embedding) before the blended score is considered at all.
         public var minSharedKeywords: Int = 2
         /// Raw cosine above which an embedding alone anchors a match (paraphrases, other languages).
-        public var strongCosine: Double = 0.86
+        public var strongCosine: Double = 0.92
         /// Outlets rarely file two different articles on one event within hours; a second article
         /// from the same outlet needs a clearly better match.
         public var samePublisherPenalty: Double = 0.10

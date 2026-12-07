@@ -78,9 +78,13 @@ var detail: StoryClusterer?
 var legacy = StoryClusterer.Config()
 legacy.maxKeywords = 40; legacy.minSharedKeywords = 0; legacy.strongCosine = 2; legacy.samePublisherPenalty = 0
 var configs: [(String, StoryClusterer.Config)] = [("legacy (before 2026-12-07)", legacy)]
-for t in [0.38, 0.42, 0.46] {
+for t in [0.42, 0.46, 0.50] {
     var c = StoryClusterer.Config(); c.threshold = t
     configs.append(("current, threshold \(t)", c))
+}
+for cosine in [0.86, 0.95] {
+    var c = StoryClusterer.Config(); c.strongCosine = cosine
+    configs.append(("current, cosine anchor \(cosine)", c))
 }
 for k in [12, 24] {
     var c = StoryClusterer.Config(); c.maxKeywords = k
