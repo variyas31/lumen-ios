@@ -45,6 +45,8 @@ struct SettingsView: View {
                 if let r = model.lastRefresh { LabeledContent("News last updated") { Text(r, format: .relative(presentation: .named)) } }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas)
         .navigationTitle("Settings")
     }
 
@@ -108,6 +110,8 @@ struct YouSettings: View {
                 Text("Each interest gets its own feed along the top of Feed.")
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas)
         .navigationTitle("You")
         .toolbar { EditButton() }
         .onDisappear { m.saveLibrary() }
@@ -167,6 +171,8 @@ struct FeedSettings: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas)
         .navigationTitle("Your feed")
         .onDisappear { m.saveLibrary() }
     }
@@ -203,6 +209,8 @@ struct FineTuneView: View {
                 dial(\.publisherDiversity, low: "Few outlets", high: "Many outlets")
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas)
         .navigationTitle("Fine-tune")
         .onDisappear { model.saveLibrary() }
     }
@@ -267,6 +275,8 @@ struct ReadingSettings: View {
                 Toggle("Open articles inside Lumen", isOn: $m.library.settings.openLinksInApp)
             } footer: { Text("Off opens them in Safari.") }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas)
         .navigationTitle("Reading")
         .onDisappear { m.saveLibrary() }
     }
@@ -292,6 +302,8 @@ struct FeelSettings: View {
                 Button("Show the gesture tips again") { showTips = true }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas)
         .navigationTitle("Gestures & feel")
         .sheet(isPresented: $showTips) { GestureTipsView { showTips = false } }
         .onDisappear { m.saveLibrary() }
@@ -330,6 +342,8 @@ struct SmartSettings: View {
                 Label("Getting new stories needs the internet", systemImage: "wifi")
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas)
         .navigationTitle("Smart summaries")
     }
 
@@ -381,6 +395,8 @@ struct AlertSettings: View {
                     .font(.footnote).foregroundStyle(Theme.inkSecondary)
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas)
         .navigationTitle("Alerts")
         .onChange(of: m.library.settings.alertsForFollowed) { apply() }
         .onChange(of: m.library.settings.dailyBriefing) { apply() }
@@ -490,6 +506,8 @@ struct SourcesSettings: View {
                 Text("Most news sites have an RSS feed. Look for \"RSS\" at the bottom of their pages.")
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas)
         .navigationTitle("News sources")
     }
 }
@@ -514,6 +532,8 @@ struct WidgetSettings: View {
                 #endif
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas)
         .navigationTitle("Widgets")
     }
 }
@@ -545,6 +565,8 @@ struct PrivacySettings: View {
                 Button("Reset everything", role: .destructive) { confirmReset = true }
             } footer: { Text("Clearing history or news keeps your saved stories and settings.") }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas)
         .navigationTitle("Privacy & data")
         .confirmationDialog("Forget what you've read and what Lumen has learned?", isPresented: $confirmHistory, titleVisibility: .visible) {
             Button("Clear reading history", role: .destructive) { Haptics.warning(); model.clearReadingHistory() }
@@ -571,6 +593,8 @@ struct HelpSettings: View {
                 ForEach(GestureTip.all) { tip in help(tip.title, tip.detail) }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas)
         .navigationTitle("Help")
     }
 

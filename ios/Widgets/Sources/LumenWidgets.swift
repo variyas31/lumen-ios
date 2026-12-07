@@ -117,25 +117,25 @@ struct HeadlinesWidgetView: View {
         case .accessoryRectangular:
             VStack(alignment: .leading) {
                 Text("Top story").font(.caption2.weight(.semibold)).widgetAccentable()
-                Text(entry.items.first?.headline ?? "No new stories").font(.system(.headline, design: .serif)).lineLimit(3)
+                Text(entry.items.first?.headline ?? "No new stories").font(.system(.headline).weight(.bold).width(.condensed)).lineLimit(3)
             }
         case .systemSmall:
             VStack(alignment: .leading, spacing: 6) {
-                Text("LUMEN").font(.caption2.weight(.bold)).tracking(1).foregroundStyle(.secondary)
+                Text("Lumen").font(.caption.weight(.bold).width(.condensed)).foregroundStyle(.secondary)
                 Text(entry.items.first?.headline ?? "Open Lumen to load today's news")
-                    .font(.system(.headline, design: .serif)).lineLimit(5)
+                    .font(.system(.headline).weight(.bold).width(.condensed)).lineLimit(5)
                 Spacer(minLength: 0)
                 if let p = entry.items.first?.publisher { Text(p).font(.caption2).foregroundStyle(.secondary) }
             }
             .widgetURL(entry.items.first.map { URL(string: "lumen://story/\($0.id)")! })
         default:
             VStack(alignment: .leading, spacing: 10) {
-                Text("LUMEN").font(.caption2.weight(.bold)).tracking(1).foregroundStyle(.secondary)
+                Text("Lumen").font(.caption.weight(.bold).width(.condensed)).foregroundStyle(.secondary)
                 ForEach(entry.items.prefix(family == .systemLarge ? 6 : 3), id: \.self) { item in
                     Link(destination: URL(string: "lumen://story/\(item.id)")!) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(item.headline).font(.system(.subheadline, design: .serif).weight(.semibold)).lineLimit(2)
-                            Text("\(item.publisher) · \(item.updated, style: .relative)").font(.caption2).foregroundStyle(.secondary)
+                            Text(item.headline).font(.system(.subheadline).weight(.bold).width(.condensed)).lineLimit(2)
+                            Text("\(item.publisher), \(item.updated, style: .relative)").font(.caption2).foregroundStyle(.secondary)
                         }
                     }
                 }

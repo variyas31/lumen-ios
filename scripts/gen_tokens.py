@@ -38,7 +38,7 @@ def check_contrast(t) -> list[str]:
     for mode in ("light", "dark"):
         c = t["color"][mode]
         pairs = [("ink", "canvas"), ("ink", "surface"), ("inkSecondary", "surface"), ("inkSecondary", "canvas"),
-                 ("inkTertiary", "surface"), ("accent", "surface"), ("breaking", "surface"), ("onAccent", "accent")]
+                 ("inkTertiary", "surface"), ("inkTertiary", "canvas"), ("inkTertiary", "surfaceRaised"), ("accent", "surface"), ("accent", "canvas"), ("breaking", "surface"), ("onAccent", "accent"), ("onLamp", "lamp")]
         for fg, bg in pairs:
             r = contrast(c[fg], c[bg])
             if r < 4.5:
@@ -97,10 +97,19 @@ def generate(t) -> str:
         w(f"        \"{name}\": ClaimStyle(color: AdaptiveColor(light: {swift_color(v['light'])}, dark: {swift_color(v['dark'])}), symbol: \"{v['symbol']}\"),")
     w("    ]")
     w("")
+    w("    /// Coverage Spectrum bands, in order. Decorative-informational only; never text.")
+    spec = t["color"]["spectrum"]
+    w("    public static let spectrum: [AdaptiveColor] = [")
+    for lo, hi in zip(spec["light"], spec["dark"]):
+        w(f"        AdaptiveColor(light: {swift_color(lo)}, dark: {swift_color(hi)}),")
+    w("    ]")
+    w("")
     w("    public enum FontDesign: String, Sendable { case `default`, serif, monospaced, rounded }")
+    w("    public enum FontWidth: String, Sendable { case standard, condensed, compressed, expanded }")
     w("    public struct TypeStyle: Sendable, Hashable {")
     w("        public let design: FontDesign; public let size: Double; public let weight: String")
     w("        public let leading: Double; public let tracking: Double; public let textStyle: String; public let uppercase: Bool")
+    w("        public let width: FontWidth; public let monospacedDigits: Bool")
     w("    }")
     w("    public enum Typography {")
     for name, v in t["typography"].items():
@@ -108,7 +117,8 @@ def generate(t) -> str:
             continue
         w(f"        public static let {name} = TypeStyle(design: .{'`default`' if v['design'] == 'default' else v['design']}, "
           f"size: {v['size']}, weight: \"{v['weight']}\", leading: {v['leading']}, tracking: {v['tracking']}, "
-          f"textStyle: \"{v['textStyle']}\", uppercase: {'true' if v.get('uppercase') else 'false'})")
+          f"textStyle: \"{v['textStyle']}\", uppercase: {'true' if v.get('uppercase') else 'false'}, "
+          f"width: .{v.get('width', 'standard')}, monospacedDigits: {'true' if v.get('monospacedDigits') else 'false'})")
     w("    }")
     w("")
     for group, enum in (("space", "Space"), ("radius", "Radius")):

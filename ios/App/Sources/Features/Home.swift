@@ -25,6 +25,7 @@ struct HomeView: View {
     @State private var showCatchUp = false
     @State private var detail: Story?
     @State private var showTips = false
+    @Namespace private var zoom
 
     var body: some View {
         AdaptiveContainer {
@@ -32,12 +33,12 @@ struct HomeView: View {
                 header
                 FeedStrip(lenses: model.lenses, selection: $lens)
                 StatusBanner()
-                StoryPager(lens: lens, items: model.feed(lens), onOpen: { detail = $0 })
+                StoryPager(lens: lens, items: model.feed(lens), zoom: zoom, onOpen: { detail = $0 })
                     .id(lens)
                     .transition(.opacity)
                     .onChange(of: lens) { Haptics.selection() }
             }
-            .background(Theme.canvas)
+            .background(Theme.canvas.ignoresSafeArea())
         } secondary: {
             if let d = detail ?? model.feed(lens).first?.story {
                 StoryDetailView(story: d)
@@ -47,7 +48,13 @@ struct HomeView: View {
         } controls: {
             StoryControls(story: detail ?? model.feed(lens).first?.story)
         }
-        .sheet(item: $detail) { StoryDetailView(story: $0).presentationDetents([.large]) }
+        .sheet(item: $detail) { story in
+            // The detail zooms out of the card it came from.
+            StoryDetailView(story: story)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .navigationTransition(.zoom(sourceID: story.id, in: zoom))
+        }
         .fullScreenCover(isPresented: $showCatchUp) { RushView() }
         .sheet(isPresented: $showTips) {
             GestureTipsView { showTips = false; model.library.settings.showGestureTips = false; model.saveLibrary() }
@@ -64,12 +71,12 @@ struct HomeView: View {
     private var header: some View {
         HStack(spacing: Tokens.Space.sm) {
             Image("BrandMark").resizable().scaledToFit().frame(width: 26, height: 26).accessibilityHidden(true)
-            Text(greeting).textStyle(Tokens.Typography.headlineSm).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
+            Text(greeting).textStyle(Tokens.Typography.headline).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.7)
             Spacer()
             Button { Haptics.tap(); showCatchUp = true } label: {
-                Label("Catch me up", systemImage: "bolt.fill").textStyle(Tokens.Typography.label)
+                Label("Catch me up", systemImage: "bolt.fill")
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(LampButtonStyle(compact: true))
             .accessibilityHint("The most important stories in the time you have")
         }
         .padding(.horizontal, Tokens.Space.lg)
@@ -90,24 +97,31 @@ struct FeedStrip: View {
     @Environment(AppModel.self) private var model
     let lenses: [FeedLens]
     @Binding var selection: FeedLens
-    @Namespace private var underline
+    @Namespace private var pill
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollViewReader { reader in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Tokens.Space.xl) {
+                HStack(spacing: Tokens.Space.xs) {
                     ForEach(lenses) { l in
-                        Button { selection = l } label: {
-                            VStack(spacing: Tokens.Space.xs) {
-                                Text(l.title)
-                                    .textStyle(Tokens.Typography.label)
-                                    .foregroundStyle(selection == l ? Theme.ink : Theme.inkTertiary)
-                                Capsule().fill(selection == l ? Theme.ink : .clear).frame(height: 2)
-                                    .matchedGeometryEffect(id: selection == l ? "u" : l.id, in: underline)
-                            }
-                            .frame(minHeight: Tokens.Layout.minTapTarget)
+                        let on = selection == l
+                        Button {
+                            withAnimation(Motion.spring(Tokens.Motion.snappy, reduceMotion: reduceMotion)) { selection = l }
+                        } label: {
+                            // The selected feed sits in an ink pill that slides to the next one you pick.
+                            Text(l.title)
+                                .textStyle(Tokens.Typography.label)
+                                .foregroundStyle(on ? Theme.surface : Theme.inkSecondary)
+                                .padding(.horizontal, Tokens.Space.md + 2)
+                                .frame(minHeight: 36)
+                                .background {
+                                    if on { Capsule().fill(Theme.ink).matchedGeometryEffect(id: "pill", in: pill) }
+                                }
+                                .frame(minHeight: Tokens.Layout.minTapTarget)
+                                .contentShape(.rect)
                         }
+                        .buttonStyle(PressableStyle(scale: 0.94))
                         .id(l)
                         .accessibilityAddTraits(selection == l ? .isSelected : [])
                         .accessibilityHint(l.explainer)
@@ -122,7 +136,7 @@ struct FeedStrip: View {
                         }
                     }
                 }
-                .padding(.horizontal, Tokens.Space.lg)
+                .padding(.horizontal, Tokens.Space.md)
             }
             .onChange(of: selection) { _, new in
                 withAnimation(Motion.spring(Tokens.Motion.snappy, reduceMotion: reduceMotion)) { reader.scrollTo(new, anchor: .center) }
@@ -135,7 +149,9 @@ struct StoryPager: View {
     @Environment(AppModel.self) private var model
     let lens: FeedLens
     let items: [RankedStory]
+    let zoom: Namespace.ID
     var onOpen: (Story) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var current: String?
     @State private var enteredAt = Date()
     @State private var lessToast: Story?
@@ -144,9 +160,10 @@ struct StoryPager: View {
     var body: some View {
         if items.isEmpty {
             ScrollView {
-                EmptyStateView(symbol: model.phase == .refreshing ? "sparkles" : "tray",
+                EmptyStateView(symbol: model.phase == .offline ? "wifi.slash" : "tray",
                                title: model.phase == .refreshing ? "Getting today's news" : "Nothing here yet",
-                               message: model.phase == .offline ? "You're offline. Your saved stories are still here." : lens.explainer + " Pull down to refresh.")
+                               message: model.phase == .offline ? "You're offline. Your saved stories are still here." : lens.explainer + " Pull down to refresh.",
+                               loading: model.phase == .refreshing || model.phase == .launching)
                     .frame(minHeight: 420)
             }
             .refreshable { await model.refresh(userInitiated: true) }
@@ -155,6 +172,7 @@ struct StoryPager: View {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.element.story.id) { i, item in
                         StoryCard(item: item,
+                                  isCurrent: (current ?? items.first?.story.id) == item.story.id,
                                   upNext: i + 1 < items.count ? items[i + 1].story : nil,
                                   onOpen: { onOpen(item.story) },
                                   onUpNext: { withAnimation { current = i + 1 < items.count ? items[i + 1].story.id : "end" } },
@@ -162,7 +180,17 @@ struct StoryPager: View {
                                       model.record(.disliked, for: item.story)
                                       withAnimation { lessToast = item.story; current = i + 1 < items.count ? items[i + 1].story.id : "end" }
                                   })
+                            .matchedTransitionSource(id: item.story.id, in: zoom)
+                            .padding(.horizontal, Tokens.Layout.cardInset)
+                            .padding(.vertical, Tokens.Layout.cardInset / 2)
                             .containerRelativeFrame([.horizontal, .vertical])
+                            // The card you're leaving shrinks, dims and softens; the next one grows into place.
+                            .scrollTransition(.interactive, axis: .vertical) { content, phase in
+                                content
+                                    .scaleEffect(reduceMotion || phase.isIdentity ? 1 : 0.92)
+                                    .opacity(phase.isIdentity ? 1 : 0.55)
+                                    .blur(radius: reduceMotion || phase.isIdentity ? 0 : 2)
+                            }
                             .id(item.story.id)
                     }
                     AllCaughtUp(lens: lens)
@@ -184,7 +212,6 @@ struct StoryPager: View {
                 }
                 enteredAt = Date()
             }
-            .ignoresSafeArea(edges: .bottom)
             .overlay(alignment: .bottom) {
                 if let s = lessToast {
                     HStack(spacing: Tokens.Space.md) {
@@ -196,7 +223,7 @@ struct StoryPager: View {
                     }
                     .padding(Tokens.Space.md)
                     .background(.regularMaterial, in: .capsule)
-                    .padding(.horizontal, Tokens.Space.lg).padding(.bottom, 90)
+                    .padding(.horizontal, Tokens.Space.lg).padding(.bottom, Tokens.Space.xl)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .task(id: s.id) { try? await Task.sleep(for: .seconds(4)); withAnimation { lessToast = nil } }
                 }
@@ -213,7 +240,8 @@ struct AllCaughtUp: View {
     var body: some View {
         VStack(spacing: Tokens.Space.lg) {
             Image(systemName: "checkmark.seal.fill").font(.system(size: 56)).foregroundStyle(Theme.accent)
-            Text("You're all caught up").textStyle(Tokens.Typography.headline)
+                .symbolEffect(.bounce, value: model.lastRefresh)
+            Text("You're all caught up").textStyle(Tokens.Typography.display)
             Text("That's everything in \(lens.title) for now. New stories arrive through the day.")
                 .textStyle(Tokens.Typography.body).foregroundStyle(Theme.inkSecondary).multilineTextAlignment(.center)
             if let last = model.lastRefresh {
@@ -227,14 +255,41 @@ struct AllCaughtUp: View {
 
 struct EmptyStateView: View {
     let symbol: String, title: String, message: String
+    var loading = false
     var body: some View {
-        VStack(spacing: Tokens.Space.md) {
-            Image(systemName: symbol).font(.system(size: 44, weight: .light)).foregroundStyle(Theme.inkTertiary)
-                .symbolEffect(.pulse, options: .repeating)
-            Text(title).textStyle(Tokens.Typography.headlineSm).foregroundStyle(Theme.ink)
-            Text(message).textStyle(Tokens.Typography.body).foregroundStyle(Theme.inkSecondary).multilineTextAlignment(.center)
+        VStack(alignment: .leading, spacing: Tokens.Space.md) {
+            if loading {
+                // A spectrum that keeps pulsing while outlets are being read.
+                LoadingSpectrum().frame(width: 180)
+            } else {
+                Image(systemName: symbol).font(.system(size: 40)).foregroundStyle(Theme.inkTertiary)
+            }
+            Text(title).textStyle(Tokens.Typography.headline).foregroundStyle(Theme.ink)
+            Text(message).textStyle(Tokens.Typography.body).foregroundStyle(Theme.inkSecondary)
         }
+        .frame(maxWidth: 360, alignment: .leading)
         .padding(Tokens.Space.xxl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Indeterminate loader in the app's own language: spectrum bands pulsing one after another.
+struct LoadingSpectrum: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { ctx in
+            let t = ctx.date.timeIntervalSinceReferenceDate
+            HStack(spacing: 3) {
+                ForEach(0..<6, id: \.self) { i in
+                    let phase = (sin(t * 3 - Double(i) * 0.6) + 1) / 2
+                    Capsule().fill(Theme.spectrum(i))
+                        .frame(height: 8)
+                        .opacity(reduceMotion ? 1 : 0.25 + 0.75 * phase)
+                        .scaleEffect(y: reduceMotion ? 1 : 0.6 + 0.4 * phase)
+                }
+            }
+        }
+        .accessibilityLabel("Loading")
     }
 }

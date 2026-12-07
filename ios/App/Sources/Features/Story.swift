@@ -8,6 +8,8 @@ struct StoryCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let item: RankedStory
+    /// True for the card on screen: replays the Coverage Spectrum sweep.
+    var isCurrent: Bool = true
     var upNext: Story? = nil
     var onOpen: () -> Void
     var onUpNext: () -> Void = {}
@@ -15,7 +17,7 @@ struct StoryCard: View {
     var onLessLikeThis: () -> Void = {}
     @State private var summary: StorySummary?
     @State private var mode: SummaryMode?
-    @State private var liked = false
+    @State private var saves = 0
     @State private var showPhoto = false
     @State private var showReasons = false
     @State private var link: URL?
@@ -27,22 +29,37 @@ struct StoryCard: View {
     /// Best photo in the story: from any outlet whose terms allow photos. Credited to that outlet.
     var photo: Article? { model.showPhotos ? model.articles(of: story).first { $0.imageURL != nil } : nil }
     var activeMode: SummaryMode { mode ?? model.cardSummaryMode }
+    var isDeveloping: Bool {
+        Date().timeIntervalSince(story.lastUpdatedAt) < 3 * 3600 && story.lastUpdatedAt > story.firstReportedAt.addingTimeInterval(1800)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             hero
             VStack(alignment: .leading, spacing: Tokens.Space.md) {
                 kicker
+                    .padding(.top, photo == nil ? Tokens.Space.sm : 0)
+                // Without a photo, typography leads: the headline goes up to display size.
                 Text(summary?.headline ?? story.representativeTitle)
-                    .textStyle(Tokens.Typography.headline)
+                    .textStyle(photo == nil ? Tokens.Typography.display : Tokens.Typography.headline)
                     .foregroundStyle(Theme.ink)
+                    .lineLimit(photo == nil ? 6 : 4)
+                    .minimumScaleFactor(0.8)
                     .fixedSize(horizontal: false, vertical: true)
-                if let body = summary?.body, !body.isEmpty {
-                    Text(body).textStyle(Tokens.Typography.summary).foregroundStyle(Theme.inkSecondary)
-                        .contentTransition(.opacity)
-                } else if summary == nil {
-                    SkeletonLines(count: 4)
+                    .contentTransition(.opacity)
+                CoverageSpectrum(bands: model.coverage(of: story), height: photo == nil ? 10 : 6, reveal: isCurrent)
+                    .padding(.vertical, Tokens.Space.xxs)
+                    .onTapGesture { Haptics.tap(); onOpen() }
+                    .accessibilityHint("Shows every outlet and the timeline")
+                Group {
+                    if let body = summary?.body, !body.isEmpty {
+                        Text(body).textStyle(Tokens.Typography.summary).foregroundStyle(Theme.inkSecondary)
+                            .contentTransition(.opacity)
+                    } else if summary == nil {
+                        SkeletonLines(count: 4)
+                    }
                 }
+                .layoutPriority(-1)
                 Spacer(minLength: 0)
                 footer
                 if model.library.settings.showUpNext, let next = upNext { upNextBar(next) }
@@ -52,11 +69,12 @@ struct StoryCard: View {
             .frame(maxWidth: Tokens.Layout.readingMeasureMax, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Theme.surface)
+        .lumenCard()
+        .overlay { SparkBurst(trigger: saves) }
         .offset(x: swipeX)
         .rotationEffect(.degrees(reduceMotion ? 0 : Double(swipeX / 40)), anchor: .bottom)
         .overlay { swipeStamp }
-        .contentShape(Rectangle())
+        .contentShape(.rect(cornerRadius: Tokens.Radius.lg))
         // Double-tap: save (bookmark).
         .onTapGesture(count: 2) { save() }
         // Sideways swipes, TikTok x Tinder style: right = show less like this, left = read the original article.
@@ -99,78 +117,79 @@ struct StoryCard: View {
     }
 
     @ViewBuilder private var hero: some View {
-        ZStack(alignment: .bottomLeading) {
-            if let p = photo, let url = p.imageURL {
-                DownsampledImage(url: url).frame(maxWidth: .infinity).aspectRatio(Tokens.Layout.cardImageAspect, contentMode: .fill).clipped()
-                    .contentShape(Rectangle())
-                    .onTapGesture { Haptics.tap(); showPhoto = true }
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityLabel("Photo. Opens full screen")
-                    .overlay(alignment: .bottomTrailing) {
-                        Text("Photo: \(model.publisherName(p.publisherID))").textStyle(Tokens.Typography.meta)
-                            .foregroundStyle(.white).padding(Tokens.Space.sm)
-                            .background(.ultraThinMaterial, in: .capsule).padding(Tokens.Space.sm)
-                    }
-            } else {
-                LinearGradient(colors: [Theme.topic(topic), Theme.topic(topic).opacity(0.55)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .aspectRatio(Tokens.Layout.cardImageAspect * 1.4, contentMode: .fit)
-                    .overlay(alignment: .bottomLeading) {
-                        Image(systemName: "text.quote").font(.system(size: 64, weight: .ultraLight)).foregroundStyle(.white.opacity(0.35)).padding(Tokens.Space.xl)
-                    }
-            }
-            if liked {
-                Image(systemName: "bookmark.fill").font(.system(size: 72)).foregroundStyle(.white)
-                    .shadow(radius: 12).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
-            }
+        if let p = photo, let url = p.imageURL {
+            DownsampledImage(url: url)
+                .frame(maxWidth: .infinity)
+                .containerRelativeFrame(.vertical) { h, _ in h * 0.36 }
+                .clipped()
+                .contentShape(Rectangle())
+                .onTapGesture { Haptics.tap(); showPhoto = true }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel("Photo. Opens full screen")
+                .overlay(alignment: .bottomLeading) {
+                    Text("Photo: \(model.publisherName(p.publisherID))").textStyle(Tokens.Typography.meta)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, Tokens.Space.sm).padding(.vertical, Tokens.Space.xs)
+                        .background(.black.opacity(0.45), in: .capsule)
+                        .padding(Tokens.Space.md)
+                }
         }
+        // No photo: no placeholder block. The headline and spectrum carry the card.
     }
 
     private var kicker: some View {
         HStack(spacing: Tokens.Space.sm) {
-            if story.publisherCount >= 2 {
-                Label("\(story.publisherCount) outlets", systemImage: "square.stack.3d.up").foregroundStyle(Theme.ink)
+            StoryTagRow(topic: topic, updated: story.lastUpdatedAt, isDeveloping: isDeveloping)
+            if model.isFollowing(story) {
+                Image(systemName: "bell.fill").font(.footnote).foregroundStyle(Theme.accent).accessibilityLabel("Following")
             }
-            if let t = topic { Text(t.displayName).foregroundStyle(Theme.topic(t)) }
-            Text(story.lastUpdatedAt, format: .relative(presentation: .named)).foregroundStyle(Theme.inkTertiary)
-            if model.isFollowing(story) { Image(systemName: "bell.fill").foregroundStyle(Theme.accent).accessibilityLabel("Following") }
         }
-        .textStyle(Tokens.Typography.kicker)
     }
 
     private var footer: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.sm) {
+        VStack(alignment: .leading, spacing: Tokens.Space.md) {
             if let s = summary { AIDisclosure(summary: s) }
-            HStack(spacing: Tokens.Space.lg) {
+            HStack(spacing: Tokens.Space.sm) {
+                let saved = model.isBookmarked(story)
+                Button { Haptics.success(); model.toggleBookmark(story) } label: {
+                    Image(systemName: saved ? "bookmark.fill" : "bookmark")
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(IconButtonStyle(active: saved))
+                .accessibilityLabel(saved ? "Remove from saved" : "Save")
+                Button { Haptics.soft(); showReasons = true } label: { Image(systemName: "hand.thumbsdown") }
+                    .buttonStyle(IconButtonStyle())
+                    .accessibilityLabel("Show less like this")
+                if let url = lead?.url {
+                    ShareLink(item: url) { Image(systemName: "square.and.arrow.up") }
+                        .buttonStyle(IconButtonStyle())
+                        .accessibilityLabel("Share")
+                }
+                Spacer(minLength: 0)
+                Button(story.publisherCount > 1 ? "\(story.publisherCount) outlets" : "Full story") { Haptics.tap(); onOpen() }
+                    .buttonStyle(InkButtonStyle())
+                    .frame(maxWidth: 150)
+            }
+            HStack(spacing: Tokens.Space.xs) {
                 if let a = lead {
                     Button { link = a.url } label: {
-                        Text(model.publisherName(a.publisherID)).textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkSecondary).underline()
+                        Label(model.publisherName(a.publisherID), systemImage: "safari")
+                            .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkSecondary)
                     }
                     .accessibilityHint("Opens the original article")
                 }
-                Spacer()
-                Button { Haptics.success(); model.toggleBookmark(story) } label: {
-                    Image(systemName: model.isBookmarked(story) ? "bookmark.fill" : "bookmark")
+                if let reason = item.explanation.reasons.first {
+                    Text(ReasonText.text(reason)).textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
                 }
-                .accessibilityLabel(model.isBookmarked(story) ? "Remove from saved" : "Save")
-                Button { Haptics.soft(); showReasons = true } label: { Image(systemName: "hand.thumbsdown") }
-                    .accessibilityLabel("Show less like this")
-                if let url = lead?.url { ShareLink(item: url) { Image(systemName: "square.and.arrow.up") } }
-                Button(story.publisherCount > 1 ? "\(story.publisherCount) outlets" : "Full story", action: onOpen).buttonStyle(.glass)
             }
-            .frame(minHeight: Tokens.Layout.minTapTarget)
-            .font(.title3)
-            .tint(Theme.ink)
-            if let reason = item.explanation.reasons.first {
-                Text(ReasonText.text(reason)).textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
-            }
+            .lineLimit(1)
         }
     }
 
     private func upNextBar(_ next: Story) -> some View {
         Button { Haptics.tap(); onUpNext() } label: {
             HStack(spacing: Tokens.Space.sm) {
-                Text("UP NEXT").textStyle(Tokens.Typography.kicker).foregroundStyle(Theme.accent)
+                Text("Up next").textStyle(Tokens.Typography.kicker).foregroundStyle(Theme.accent)
                 Text(next.representativeTitle).textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkSecondary).lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.down").foregroundStyle(Theme.inkTertiary)
@@ -189,8 +208,8 @@ struct StoryCard: View {
     private func save() {
         Haptics.success()
         if !model.isBookmarked(story) { model.toggleBookmark(story) }
-        withAnimation(Motion.spring(Tokens.Motion.snappy, reduceMotion: reduceMotion)) { liked = true }
-        Task { try? await Task.sleep(for: .milliseconds(700)); withAnimation { liked = false } }
+        saves += 1
+        AccessibilityNotification.Announcement("Saved").post()
     }
 
     @ViewBuilder private var swipeStamp: some View {
@@ -198,8 +217,10 @@ struct StoryCard: View {
             Label(swipeX > 0 ? "Show less" : "Read at \(lead.map { model.publisherName($0.publisherID) } ?? "source")",
                   systemImage: swipeX > 0 ? "hand.thumbsdown.fill" : "safari")
                 .textStyle(Tokens.Typography.label)
-                .padding(Tokens.Space.md)
-                .background(.thinMaterial, in: .capsule)
+                .foregroundStyle(Theme.surface)
+                .padding(.horizontal, Tokens.Space.lg).padding(.vertical, Tokens.Space.md)
+                .background(Theme.ink, in: .capsule)
+                .rotationEffect(.degrees(swipeX > 0 ? -6 : 6))
                 .opacity(min(1, Double(abs(swipeX) - 40) / 50))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: swipeX > 0 ? .topLeading : .topTrailing)
                 .padding(Tokens.Space.xl)
@@ -276,15 +297,21 @@ struct AIDisclosure: View {
         case .extractive: "Key sentences taken straight from the articles"
         case .publisherText: "The outlet's own words"
         }
-        Label(text, systemImage: summary.isAIGenerated ? "apple.intelligence" : "text.alignleft")
-            .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
+        Label {
+            Text(text)
+        } icon: {
+            Image(systemName: summary.isAIGenerated ? "apple.intelligence" : "text.alignleft")
+                .foregroundStyle(summary.isAIGenerated ? Theme.accent : Theme.inkTertiary)
+        }
+        .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
+        .lineLimit(2)
     }
 }
 
 enum ReasonText {
     static func text(_ r: RankingExplanation.Reason) -> String {
         switch r {
-        case .majorStory(let n): "Big story · \(n) outlets are covering it"
+        case .majorStory(let n): "Big story: \(n) outlets are covering it"
         case .followedTopic(let t): "Because you follow \(t.displayName)"
         case .followedStory: "Update on a story you follow"
         case .yourCountry(let c): "News from \(Locale.current.localizedString(forRegionCode: c) ?? c)"
@@ -317,101 +344,232 @@ struct StoryActions: View {
 
 struct SkeletonLines: View {
     let count: Int
-    @State private var phase = false
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.sm) {
+        VStack(alignment: .leading, spacing: Tokens.Space.sm + 2) {
             ForEach(0..<count, id: \.self) { i in
-                RoundedRectangle(cornerRadius: Tokens.Radius.xs).fill(Theme.hairline)
-                    .frame(height: 14).frame(maxWidth: i == count - 1 ? 180 : .infinity)
+                Capsule().fill(Theme.hairline)
+                    .frame(height: 12).frame(maxWidth: i == count - 1 ? 160 : .infinity)
             }
         }
-        .opacity(phase ? 0.5 : 1)
-        .animation(.easeInOut(duration: 0.9).repeatForever(), value: phase)
-        .onAppear { phase = true }
-        .accessibilityLabel("Loading summary")
+        .shimmer()
+        .accessibilityLabel("Preparing the summary")
     }
 }
 
-/// Story detail: reading modes, what's agreed vs. different, multi-publisher perspectives, timeline.
+/// Story detail: length, what's new, how the summary was checked, who's reporting it, timeline.
 struct StoryDetailView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let story: Story
     @State private var mode: SummaryMode = .standard
     @State private var summary: StorySummary?
     @State private var link: URL?
+    @State private var showEvidence = false
+
+    var photo: Article? { model.showPhotos ? model.articles(of: story).first { $0.imageURL != nil } : nil }
 
     var body: some View {
+        let bands = model.coverage(of: story)
         ScrollView {
-            VStack(alignment: .leading, spacing: Tokens.Space.xl) {
-                Text(summary?.headline ?? story.representativeTitle).textStyle(Tokens.Typography.display).foregroundStyle(Theme.ink)
-                Picker("Length", selection: $mode) {
-                    Text("Short").tag(SummaryMode.ultra)
-                    Text("Normal").tag(SummaryMode.standard)
-                    Text("Longer").tag(SummaryMode.detailed)
-                    Text("Points").tag(SummaryMode.bullets)
-                    Text("Simple").tag(SummaryMode.simple)
+            VStack(alignment: .leading, spacing: 0) {
+                if let p = photo, let url = p.imageURL {
+                    DownsampledImage(url: url)
+                        .frame(height: 300)
+                        .frame(maxWidth: .infinity)
+                        .clipped()
+                        .visualEffect { content, proxy in
+                            // Stretches when pulled down; gentle parallax when scrolled up.
+                            let y = proxy.frame(in: .scrollView).minY
+                            return content
+                                .scaleEffect(y > 0 ? 1 + y / 300 : 1, anchor: .bottom)
+                                .offset(y: y > 0 ? 0 : -y * 0.3)
+                        }
+                        .accessibilityHidden(true)
                 }
-                .pickerStyle(.segmented)
-                .onChange(of: mode) { Haptics.selection() }
-                HStack {
-                    Button { Haptics.tap(); model.toggleFollow(story) } label: {
-                        Label(model.isFollowing(story) ? "Following" : "Follow", systemImage: model.isFollowing(story) ? "bell.fill" : "bell")
+                VStack(alignment: .leading, spacing: Tokens.Space.xl) {
+                    VStack(alignment: .leading, spacing: Tokens.Space.md) {
+                        StoryTagRow(topic: story.topics.first, updated: story.lastUpdatedAt)
+                        Text(summary?.headline ?? story.representativeTitle)
+                            .textStyle(Tokens.Typography.display).foregroundStyle(Theme.ink)
+                            .padding(.trailing, photo == nil ? 44 : 0)
+                            .accessibilityAddTraits(.isHeader)
+                        CoverageSpectrum(bands: bands, height: 10, maxBands: 12)
                     }
-                    Button { Haptics.success(); model.toggleBookmark(story) } label: {
-                        Label(model.isBookmarked(story) ? "Saved" : "Save", systemImage: model.isBookmarked(story) ? "bookmark.fill" : "bookmark")
-                    }
-                    if let url = model.articles(of: story).first?.url { ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") } }
-                }
-                .buttonStyle(.glass)
-                if let s = summary {
-                    Text(s.body).textStyle(Tokens.Typography.summary).foregroundStyle(Theme.ink)
-                    AIDisclosure(summary: s)
-                } else { SkeletonLines(count: 5) }
 
-                if let delta = model.whatChanged(story) {
-                    section("New since you last looked") {
-                        ForEach(delta.newArticles) { a in
-                            Label(a.title, systemImage: "sparkle").textStyle(Tokens.Typography.body).foregroundStyle(Theme.ink)
+                    HStack(spacing: Tokens.Space.sm) {
+                        let following = model.isFollowing(story), saved = model.isBookmarked(story)
+                        Button { Haptics.tap(); model.toggleFollow(story) } label: {
+                            Label(following ? "Following" : "Follow", systemImage: following ? "bell.fill" : "bell")
+                                .contentTransition(.symbolEffect(.replace))
                         }
-                        if !delta.newFigures.isEmpty {
-                            Text("New figures: " + delta.newFigures.joined(separator: ", ")).textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkSecondary)
+                        Button { Haptics.success(); model.toggleBookmark(story) } label: {
+                            Label(saved ? "Saved" : "Save", systemImage: saved ? "bookmark.fill" : "bookmark")
+                                .contentTransition(.symbolEffect(.replace))
+                        }
+                        if let url = model.articles(of: story).first?.url {
+                            ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
                         }
                     }
-                }
-                if let s = summary, !s.body.isEmpty {
-                    DisclosureGroup("How we checked this summary") { EvidenceView(report: model.evidence(for: story, text: s.body)) }
-                        .textStyle(Tokens.Typography.label)
-                }
-                section("Who's reporting it") {
-                    ForEach(model.articles(of: story)) { a in
-                        Button { Haptics.tap(); link = a.url } label: {
-                            VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-                                Text(model.publisherName(a.publisherID)).textStyle(Tokens.Typography.kicker).foregroundStyle(Theme.inkTertiary)
-                                Text(a.title).textStyle(Tokens.Typography.body).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
-                                Text(a.publishedAt, format: .dateTime.hour().minute().day().month()).textStyle(Tokens.Typography.numeric).foregroundStyle(Theme.inkTertiary)
+                    .buttonStyle(.glass)
+
+                    ReadingModePicker(mode: $mode)
+                        .onChange(of: mode) { Haptics.selection() }
+
+                    Group {
+                        if let s = summary {
+                            VStack(alignment: .leading, spacing: Tokens.Space.md) {
+                                Text(s.body).textStyle(Tokens.Typography.summary).foregroundStyle(Theme.ink)
+                                    .textSelection(.enabled)
+                                AIDisclosure(summary: s)
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .id(s.mode)
+                            .transition(.opacity.combined(with: .offset(y: 6)))
+                        } else {
+                            SkeletonLines(count: 5)
                         }
-                        .accessibilityHint("Opens the original article on the publisher's site")
+                    }
+                    .animation(Motion.spring(Tokens.Motion.smooth, reduceMotion: reduceMotion), value: summary?.mode)
+
+                    if let delta = model.whatChanged(story) {
+                        VStack(alignment: .leading, spacing: Tokens.Space.md) {
+                            SectionTitle(text: "New since you last looked")
+                            ForEach(delta.newArticles) { a in
+                                Label {
+                                    Text(a.title).textStyle(Tokens.Typography.body).foregroundStyle(Theme.ink)
+                                } icon: {
+                                    Image(systemName: "sparkle").foregroundStyle(Theme.accent)
+                                }
+                            }
+                            if !delta.newFigures.isEmpty {
+                                Text("New figures: " + delta.newFigures.joined(separator: ", "))
+                                    .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkSecondary)
+                            }
+                        }
+                        .padding(Tokens.Space.lg)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.accent.opacity(0.08), in: .rect(cornerRadius: Tokens.Radius.md, style: .continuous))
+                    }
+
+                    if let s = summary, !s.body.isEmpty {
+                        VStack(alignment: .leading, spacing: Tokens.Space.md) {
+                            Button {
+                                Haptics.tap()
+                                withAnimation(Motion.spring(Tokens.Motion.smooth, reduceMotion: reduceMotion)) { showEvidence.toggle() }
+                            } label: {
+                                HStack {
+                                    SectionTitle(text: "How we checked this summary", detail: "Each sentence, and which outlets back it up")
+                                    Spacer()
+                                    Image(systemName: "chevron.down")
+                                        .rotationEffect(.degrees(showEvidence ? 180 : 0))
+                                        .foregroundStyle(Theme.inkTertiary)
+                                }
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityValue(showEvidence ? "Expanded" : "Collapsed")
+                            if showEvidence {
+                                EvidenceView(report: model.evidence(for: story, text: s.body))
+                                    .transition(.opacity.combined(with: .move(edge: .top)))
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: Tokens.Space.md) {
+                        SectionTitle(text: "Who's reporting it", detail: "Opens the original on the outlet's site")
+                        ForEach(model.articles(of: story)) { a in
+                            let band = bands.first { $0.publisherID == a.publisherID }
+                            Button { Haptics.tap(); link = a.url } label: {
+                                HStack(alignment: .top, spacing: Tokens.Space.md) {
+                                    // Same colour as this outlet's band in the spectrum above.
+                                    Capsule().fill(Theme.spectrum(band?.index ?? 0).opacity(band?.isWire == true ? 0.35 : 1))
+                                        .frame(width: 5).frame(minHeight: 44)
+                                    VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+                                        HStack {
+                                            Text(model.publisherName(a.publisherID)).textStyle(Tokens.Typography.label).foregroundStyle(Theme.ink)
+                                            if band?.isWire == true {
+                                                Text("Wire copy").textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
+                                            }
+                                            Spacer()
+                                            Text(a.publishedAt, format: .dateTime.hour().minute().day().month())
+                                                .textStyle(Tokens.Typography.numeric).foregroundStyle(Theme.inkTertiary)
+                                        }
+                                        Text(a.title).textStyle(Tokens.Typography.body).foregroundStyle(Theme.inkSecondary)
+                                            .multilineTextAlignment(.leading)
+                                    }
+                                    Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkTertiary)
+                                }
+                                .padding(Tokens.Space.md)
+                                .background(Theme.surface, in: .rect(cornerRadius: Tokens.Radius.sm, style: .continuous))
+                            }
+                            .buttonStyle(PressableStyle())
+                            .accessibilityHint("Opens the original article on the publisher's site")
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: Tokens.Space.md) {
+                        SectionTitle(text: "Timeline")
+                        TimelineView_(entries: TimelineBuilder.build(model.articles(of: story)))
                     }
                 }
-                section("Timeline") { TimelineView_(entries: TimelineBuilder.build(model.articles(of: story))) }
+                .padding(.horizontal, Tokens.Space.xl)
+                .padding(.top, photo == nil ? Tokens.Space.xxxl : Tokens.Space.xl)
+                .padding(.bottom, Tokens.Space.hero)
+                .frame(maxWidth: Tokens.Layout.readingMeasureMax, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .background(Theme.canvas)
             }
-            .padding(Tokens.Space.xl)
-            .frame(maxWidth: Tokens.Layout.readingMeasureMax)
-            .frame(maxWidth: .infinity)
         }
         .background(Theme.canvas)
+        .overlay(alignment: .topTrailing) {
+            Button { dismiss() } label: { Image(systemName: "xmark") }
+                .buttonStyle(IconButtonStyle())
+                .padding(Tokens.Space.lg)
+                .accessibilityLabel("Close")
+        }
         .opensLinks($link)
         .task(id: "\(story.id)-\(mode.rawValue)") { summary = await model.summary(for: story, mode: mode) }
         .onDisappear { model.markSeen(story) }
     }
+}
 
-    @ViewBuilder func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.md) {
-            Text(title).textStyle(Tokens.Typography.kicker).foregroundStyle(Theme.inkSecondary)
-            content()
+/// Summary length as a custom segmented control: the chosen option sits on a sliding pill.
+struct ReadingModePicker: View {
+    @Binding var mode: SummaryMode
+    @Namespace private var ns
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    struct Option: Hashable { let mode: SummaryMode; let title: String }
+    let modes: [Option] = [.init(mode: .ultra, title: "Short"), .init(mode: .standard, title: "Normal"), .init(mode: .detailed, title: "Longer"),
+                           .init(mode: .bullets, title: "Points"), .init(mode: .simple, title: "Simple")]
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(modes, id: \.mode) { option in
+                let on = mode == option.mode
+                Button {
+                    withAnimation(Motion.spring(Tokens.Motion.snappy, reduceMotion: reduceMotion)) { mode = option.mode }
+                } label: {
+                    Text(option.title).textStyle(Tokens.Typography.label)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .foregroundStyle(on ? Theme.ink : Theme.inkTertiary)
+                        .frame(maxWidth: .infinity, minHeight: 38)
+                        .background {
+                            if on {
+                                Capsule().fill(Theme.surface)
+                                    .shadow(color: Theme.ink.opacity(0.08), radius: 4, y: 2)
+                                    .matchedGeometryEffect(id: "mode", in: ns)
+                            }
+                        }
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
         }
+        .padding(3)
+        .background(Theme.hairline.opacity(0.6), in: .capsule)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Summary length")
     }
 }
 
@@ -424,12 +582,14 @@ struct TimelineView_: View {
             ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
                 HStack(alignment: .top, spacing: Tokens.Space.md) {
                     VStack(spacing: 0) {
-                        Circle().fill(e.isMilestone ? Theme.claim(e.claim).color : Theme.hairline).frame(width: 12, height: 12)
+                        Circle().strokeBorder(e.isMilestone ? Theme.claim(e.claim).color : Theme.inkTertiary, lineWidth: 2)
+                            .background(Circle().fill(e.isMilestone ? Theme.claim(e.claim).color : Color.clear).padding(4))
+                            .frame(width: 14, height: 14)
                         if i < entries.count - 1 { Rectangle().fill(Theme.hairline).frame(width: 2).frame(maxHeight: .infinity) }
                     }
                     VStack(alignment: .leading, spacing: Tokens.Space.xs) {
                         HStack {
-                            Text(e.time, format: .dateTime.hour().minute()).textStyle(Tokens.Typography.numeric)
+                            Text(e.time, format: .dateTime.hour().minute()).textStyle(Tokens.Typography.numeric).foregroundStyle(Theme.ink)
                             Label(ClaimWords.label(e.claim), systemImage: Theme.claim(e.claim).symbol)
                                 .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.claim(e.claim).color)
                         }
@@ -437,7 +597,7 @@ struct TimelineView_: View {
                         if !e.newFigures.isEmpty {
                             Text("New figures: " + e.newFigures.joined(separator: ", ")).textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkSecondary)
                         }
-                        Text(([e.publisherID] + e.alsoReportedBy).map(model.publisherName).joined(separator: " · "))
+                        Text(([e.publisherID] + e.alsoReportedBy).map(model.publisherName).joined(separator: ", "))
                             .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
                     }
                     .padding(.bottom, Tokens.Space.lg)
@@ -456,6 +616,7 @@ struct StoryControls: View {
         HStack(spacing: Tokens.Space.xxl) {
             if let s = story {
                 Button { model.toggleBookmark(s) } label: { Label("Save", systemImage: model.isBookmarked(s) ? "bookmark.fill" : "bookmark") }
+                    .buttonStyle(InkButtonStyle()).frame(maxWidth: 160)
                 Button { model.addToReadLater(s) } label: { Label("Later", systemImage: "clock") }
                 Button { model.record(.disliked, for: s); model.rerank() } label: { Label("Less", systemImage: "hand.thumbsdown") }
             }
@@ -476,7 +637,7 @@ struct EvidenceView: View {
         VStack(alignment: .leading, spacing: Tokens.Space.lg) {
             ForEach(Array(report.records.enumerated()), id: \.offset) { _, r in
                 VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-                    Text(r.claim).textStyle(Tokens.Typography.body).foregroundStyle(Theme.ink)
+                    Text(r.claim).textStyle(Tokens.Typography.summary).foregroundStyle(Theme.ink)
                     HStack(spacing: Tokens.Space.sm) {
                         Label(ClaimWords.label(r.kind), systemImage: Theme.claim(r.kind).symbol).foregroundStyle(Theme.claim(r.kind).color)
                         Text(statusText(r)).foregroundStyle(Theme.inkSecondary)
@@ -484,12 +645,17 @@ struct EvidenceView: View {
                     .textStyle(Tokens.Typography.meta)
                     ForEach(r.supports, id: \.articleID) { s in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(model.publisherName(s.publisherID)) · \(s.publishedAt.formatted(date: .abbreviated, time: .shortened))")
+                            Text("\(model.publisherName(s.publisherID)), \(s.publishedAt.formatted(date: .abbreviated, time: .shortened))")
                                 .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
                             if let e = s.excerpt { Text("\u{201C}\(e)\u{201D}").textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkSecondary) }
                         }
+                        .padding(.leading, Tokens.Space.md)
+                        .overlay(alignment: .leading) { Rectangle().fill(Theme.hairline).frame(width: 2) }
                     }
                 }
+                .padding(Tokens.Space.lg)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.surface, in: .rect(cornerRadius: Tokens.Radius.sm, style: .continuous))
                 .accessibilityElement(children: .combine)
             }
             Text(report.strict ? "Extra-careful checking, because this topic affects people's safety, health, money or votes." : "Each sentence was matched against the articles.")

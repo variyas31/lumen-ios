@@ -13,17 +13,19 @@ public struct AdaptiveColor: Sendable, Hashable {
 
 public enum Tokens {
     public enum Palette {
-        public static let canvas = AdaptiveColor(light: RGBA(0.9647, 0.9569, 0.9373, 1.0000), dark: RGBA(0.0000, 0.0000, 0.0000, 1.0000))
-        public static let surface = AdaptiveColor(light: RGBA(1.0000, 1.0000, 1.0000, 1.0000), dark: RGBA(0.0549, 0.0588, 0.0667, 1.0000))
-        public static let surfaceRaised = AdaptiveColor(light: RGBA(1.0000, 1.0000, 1.0000, 1.0000), dark: RGBA(0.0902, 0.0980, 0.1098, 1.0000))
-        public static let ink = AdaptiveColor(light: RGBA(0.0706, 0.0784, 0.0863, 1.0000), dark: RGBA(0.9529, 0.9451, 0.9255, 1.0000))
-        public static let inkSecondary = AdaptiveColor(light: RGBA(0.2902, 0.3098, 0.3333, 1.0000), dark: RGBA(0.7059, 0.7216, 0.7451, 1.0000))
-        public static let inkTertiary = AdaptiveColor(light: RGBA(0.4157, 0.4353, 0.4627, 1.0000), dark: RGBA(0.5412, 0.5608, 0.5882, 1.0000))
-        public static let hairline = AdaptiveColor(light: RGBA(0.8863, 0.8706, 0.8392, 1.0000), dark: RGBA(0.1412, 0.1529, 0.1686, 1.0000))
-        public static let scrim = AdaptiveColor(light: RGBA(0.0000, 0.0000, 0.0000, 0.7020), dark: RGBA(0.0000, 0.0000, 0.0000, 0.8000))
+        public static let canvas = AdaptiveColor(light: RGBA(0.9255, 0.9373, 0.9529, 1.0000), dark: RGBA(0.0431, 0.0627, 0.1255, 1.0000))
+        public static let surface = AdaptiveColor(light: RGBA(1.0000, 1.0000, 1.0000, 1.0000), dark: RGBA(0.0784, 0.1020, 0.1725, 1.0000))
+        public static let surfaceRaised = AdaptiveColor(light: RGBA(0.9686, 0.9725, 0.9804, 1.0000), dark: RGBA(0.1098, 0.1373, 0.2196, 1.0000))
+        public static let ink = AdaptiveColor(light: RGBA(0.0863, 0.1059, 0.1804, 1.0000), dark: RGBA(0.9333, 0.9451, 0.9686, 1.0000))
+        public static let inkSecondary = AdaptiveColor(light: RGBA(0.2980, 0.3294, 0.4078, 1.0000), dark: RGBA(0.6824, 0.7098, 0.7765, 1.0000))
+        public static let inkTertiary = AdaptiveColor(light: RGBA(0.3686, 0.4000, 0.4784, 1.0000), dark: RGBA(0.5647, 0.5961, 0.6745, 1.0000))
+        public static let hairline = AdaptiveColor(light: RGBA(0.8353, 0.8549, 0.8863, 1.0000), dark: RGBA(0.1647, 0.1961, 0.2863, 1.0000))
+        public static let scrim = AdaptiveColor(light: RGBA(0.0431, 0.0627, 0.1255, 0.7020), dark: RGBA(0.0196, 0.0314, 0.0706, 0.5020))
         public static let accent = AdaptiveColor(light: RGBA(0.1216, 0.3098, 0.8471, 1.0000), dark: RGBA(0.4941, 0.6353, 1.0000, 1.0000))
-        public static let onAccent = AdaptiveColor(light: RGBA(1.0000, 1.0000, 1.0000, 1.0000), dark: RGBA(0.0000, 0.0000, 0.0000, 1.0000))
-        public static let breaking = AdaptiveColor(light: RGBA(0.7843, 0.0627, 0.1804, 1.0000), dark: RGBA(1.0000, 0.3529, 0.4314, 1.0000))
+        public static let onAccent = AdaptiveColor(light: RGBA(1.0000, 1.0000, 1.0000, 1.0000), dark: RGBA(0.0431, 0.0627, 0.1255, 1.0000))
+        public static let lamp = AdaptiveColor(light: RGBA(1.0000, 0.5412, 0.2392, 1.0000), dark: RGBA(1.0000, 0.6353, 0.2902, 1.0000))
+        public static let onLamp = AdaptiveColor(light: RGBA(0.0863, 0.1059, 0.1804, 1.0000), dark: RGBA(0.0863, 0.1059, 0.1804, 1.0000))
+        public static let breaking = AdaptiveColor(light: RGBA(0.7843, 0.0627, 0.1804, 1.0000), dark: RGBA(1.0000, 0.4196, 0.4902, 1.0000))
         public static let focusRing = AdaptiveColor(light: RGBA(0.1216, 0.3098, 0.8471, 1.0000), dark: RGBA(0.4941, 0.6353, 1.0000, 1.0000))
     }
 
@@ -56,21 +58,37 @@ public enum Tokens {
         "unverified": ClaimStyle(color: AdaptiveColor(light: RGBA(0.7059, 0.2353, 0.1176, 1.0000), dark: RGBA(1.0000, 0.5412, 0.4000, 1.0000)), symbol: "exclamationmark.triangle"),
     ]
 
+    /// Coverage Spectrum bands, in order. Decorative-informational only; never text.
+    public static let spectrum: [AdaptiveColor] = [
+        AdaptiveColor(light: RGBA(0.8980, 0.2824, 0.3020, 1.0000), dark: RGBA(1.0000, 0.3882, 0.4118, 1.0000)),
+        AdaptiveColor(light: RGBA(0.9686, 0.4196, 0.0824, 1.0000), dark: RGBA(1.0000, 0.5451, 0.2431, 1.0000)),
+        AdaptiveColor(light: RGBA(1.0000, 0.6902, 0.1255, 1.0000), dark: RGBA(1.0000, 0.7608, 0.2902, 1.0000)),
+        AdaptiveColor(light: RGBA(0.1882, 0.6431, 0.4235, 1.0000), dark: RGBA(0.2392, 0.8392, 0.5490, 1.0000)),
+        AdaptiveColor(light: RGBA(0.0706, 0.6471, 0.5804, 1.0000), dark: RGBA(0.0431, 0.8471, 0.7137, 1.0000)),
+        AdaptiveColor(light: RGBA(0.0000, 0.5647, 1.0000, 1.0000), dark: RGBA(0.2314, 0.6196, 1.0000, 1.0000)),
+        AdaptiveColor(light: RGBA(0.2431, 0.3882, 0.8667, 1.0000), dark: RGBA(0.5176, 0.6157, 1.0000, 1.0000)),
+        AdaptiveColor(light: RGBA(0.5569, 0.3059, 0.7765, 1.0000), dark: RGBA(0.7490, 0.4784, 0.9412, 1.0000)),
+    ]
+
     public enum FontDesign: String, Sendable { case `default`, serif, monospaced, rounded }
+    public enum FontWidth: String, Sendable { case standard, condensed, compressed, expanded }
     public struct TypeStyle: Sendable, Hashable {
         public let design: FontDesign; public let size: Double; public let weight: String
         public let leading: Double; public let tracking: Double; public let textStyle: String; public let uppercase: Bool
+        public let width: FontWidth; public let monospacedDigits: Bool
     }
     public enum Typography {
-        public static let display = TypeStyle(design: .serif, size: 34, weight: "bold", leading: 1.08, tracking: -0.4, textStyle: "largeTitle", uppercase: false)
-        public static let headline = TypeStyle(design: .serif, size: 26, weight: "semibold", leading: 1.14, tracking: -0.2, textStyle: "title", uppercase: false)
-        public static let headlineSm = TypeStyle(design: .serif, size: 20, weight: "semibold", leading: 1.2, tracking: -0.1, textStyle: "title3", uppercase: false)
-        public static let summary = TypeStyle(design: .`default`, size: 18, weight: "regular", leading: 1.42, tracking: 0, textStyle: "body", uppercase: false)
-        public static let body = TypeStyle(design: .`default`, size: 17, weight: "regular", leading: 1.4, tracking: 0, textStyle: "body", uppercase: false)
-        public static let label = TypeStyle(design: .`default`, size: 15, weight: "medium", leading: 1.25, tracking: 0, textStyle: "subheadline", uppercase: false)
-        public static let meta = TypeStyle(design: .`default`, size: 13, weight: "medium", leading: 1.2, tracking: 0.2, textStyle: "footnote", uppercase: false)
-        public static let kicker = TypeStyle(design: .`default`, size: 12, weight: "bold", leading: 1.1, tracking: 1.0, textStyle: "caption", uppercase: true)
-        public static let numeric = TypeStyle(design: .monospaced, size: 13, weight: "medium", leading: 1.2, tracking: 0, textStyle: "footnote", uppercase: false)
+        public static let display = TypeStyle(design: .`default`, size: 38, weight: "bold", leading: 1.02, tracking: -0.6, textStyle: "largeTitle", uppercase: false, width: .condensed, monospacedDigits: false)
+        public static let headline = TypeStyle(design: .`default`, size: 30, weight: "bold", leading: 1.04, tracking: -0.4, textStyle: "title", uppercase: false, width: .condensed, monospacedDigits: false)
+        public static let headlineSm = TypeStyle(design: .`default`, size: 21, weight: "semibold", leading: 1.12, tracking: -0.2, textStyle: "title3", uppercase: false, width: .condensed, monospacedDigits: false)
+        public static let summary = TypeStyle(design: .serif, size: 18, weight: "regular", leading: 1.5, tracking: 0, textStyle: "body", uppercase: false, width: .standard, monospacedDigits: false)
+        public static let body = TypeStyle(design: .`default`, size: 17, weight: "regular", leading: 1.38, tracking: 0, textStyle: "body", uppercase: false, width: .standard, monospacedDigits: false)
+        public static let label = TypeStyle(design: .`default`, size: 15, weight: "semibold", leading: 1.2, tracking: 0, textStyle: "subheadline", uppercase: false, width: .standard, monospacedDigits: false)
+        public static let meta = TypeStyle(design: .`default`, size: 13, weight: "medium", leading: 1.25, tracking: 0, textStyle: "footnote", uppercase: false, width: .standard, monospacedDigits: false)
+        public static let tag = TypeStyle(design: .`default`, size: 14, weight: "semibold", leading: 1.1, tracking: 0, textStyle: "subheadline", uppercase: false, width: .standard, monospacedDigits: false)
+        public static let numeric = TypeStyle(design: .`default`, size: 13, weight: "semibold", leading: 1.2, tracking: 0, textStyle: "footnote", uppercase: false, width: .standard, monospacedDigits: true)
+        public static let countdown = TypeStyle(design: .`default`, size: 44, weight: "bold", leading: 1.0, tracking: -0.5, textStyle: "largeTitle", uppercase: false, width: .condensed, monospacedDigits: true)
+        public static let kicker = TypeStyle(design: .`default`, size: 14, weight: "semibold", leading: 1.1, tracking: 0, textStyle: "subheadline", uppercase: false, width: .standard, monospacedDigits: false)
     }
 
     public enum Space {
@@ -86,10 +104,10 @@ public enum Tokens {
     }
     public enum Radius {
         public static let xs: Double = 6
-        public static let sm: Double = 10
-        public static let md: Double = 16
-        public static let lg: Double = 24
-        public static let xl: Double = 32
+        public static let sm: Double = 12
+        public static let md: Double = 18
+        public static let lg: Double = 28
+        public static let xl: Double = 36
         public static let pill: Double = 999
     }
 
@@ -100,6 +118,9 @@ public enum Tokens {
         public static let gentle = SpringSpec(response: 0.65, dampingFraction: 0.95)
         public static let page = SpringSpec(response: 0.38, dampingFraction: 0.88)
         public static let reducedMotionFade: Double = 0.2
+        public static let sweep = SpringSpec(response: 0.55, dampingFraction: 0.82)
+        public static let bouncy = SpringSpec(response: 0.42, dampingFraction: 0.62)
+        public static let sweepStagger: Double = 0.045
     }
 
     public enum Layout {
@@ -108,12 +129,13 @@ public enum Tokens {
         public static let twoPaneMinWidth: Double = 600
         public static let sidebarMinWidth: Double = 900
         public static let creaseClearance: Double = 12
-        public static let cardImageAspect: Double = 1.5
+        public static let cardImageAspect: Double = 1.33
+        public static let cardInset: Double = 10
     }
 
     public struct ShadowSpec: Sendable, Hashable { public let y: Double; public let blur: Double; public let opacity: Double }
     public enum Elevation {
-        public static let card = ShadowSpec(y: 6, blur: 24, opacity: 0.08)
-        public static let floating = ShadowSpec(y: 12, blur: 40, opacity: 0.14)
+        public static let card = ShadowSpec(y: 10, blur: 30, opacity: 0.1)
+        public static let floating = ShadowSpec(y: 16, blur: 44, opacity: 0.18)
     }
 }

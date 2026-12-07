@@ -12,15 +12,23 @@ struct StatusBanner: View {
         if !lines.isEmpty {
             VStack(alignment: .leading, spacing: Tokens.Space.xs) {
                 ForEach(lines, id: \.self) { line in
-                    Label(line, systemImage: symbol)
-                        .textStyle(Tokens.Typography.label)
-                        .foregroundStyle(Theme.inkSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Label {
+                        Text(line)
+                    } icon: {
+                        Image(systemName: symbol).foregroundStyle(Theme.claim(.developing).color)
+                            .symbolEffect(.pulse, options: .repeat(2))
+                    }
+                    .textStyle(Tokens.Typography.meta)
+                    .foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .padding(.horizontal, Tokens.Space.lg)
-            .padding(.vertical, Tokens.Space.sm)
-            .background(Theme.surfaceRaised)
+            .padding(.vertical, Tokens.Space.sm + 2)
+            .background(Theme.surface, in: .rect(cornerRadius: Tokens.Radius.sm, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous).strokeBorder(Theme.hairline))
+            .padding(.horizontal, Tokens.Space.md)
+            .padding(.bottom, Tokens.Space.xs)
             .accessibilityElement(children: .combine)
             .transition(.move(edge: .top).combined(with: .opacity))
         }
@@ -87,7 +95,7 @@ struct DiagnosticsView: View {
                 ForEach(Array(events.reversed().prefix(50))) { e in
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(e.area) · \(e.at.formatted(date: .abbreviated, time: .shortened))")
-                            .textStyle(Tokens.Typography.kicker).foregroundStyle(e.level == .error ? Theme.breaking : Theme.inkTertiary)
+                            .textStyle(Tokens.Typography.tag).foregroundStyle(e.level == .error ? Theme.breaking : Theme.inkTertiary)
                         Text(e.message).textStyle(Tokens.Typography.label)
                     }
                 }
@@ -111,6 +119,8 @@ struct DiagnosticsView: View {
                 Text("This report has error messages, outlet names and phone status. It never includes what you read, saved or asked.")
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas)
         .navigationTitle("Troubleshooting")
         .task { events = await model.store.log.events }
     }
