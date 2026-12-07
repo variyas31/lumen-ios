@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WidgetKit
 import UserNotifications
 import LumenCore

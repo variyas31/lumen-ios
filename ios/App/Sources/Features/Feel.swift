@@ -181,11 +181,21 @@ struct AppearanceModifier: ViewModifier {
     func body(content: Content) -> some View {
         let s = model.library.settings
         content
-            .preferredColorScheme(s.appearance == .light ? .light : s.appearance == .dark ? .dark : nil)
+            .preferredColorScheme(Self.scheme(s.appearance))
             .modifier(TextSizeModifier(size: s.textSize))
             .transaction { t in if s.reduceMotion { t.animation = nil } }
             .onAppear { Haptics.enabled = s.haptics }
             .onChange(of: s.haptics) { _, on in Haptics.enabled = on }
+    }
+}
+
+extension AppearanceModifier {
+    static func scheme(_ a: ReaderSettings.Appearance) -> ColorScheme? {
+        switch a {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
     }
 }
 
