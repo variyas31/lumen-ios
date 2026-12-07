@@ -252,7 +252,7 @@ struct StoryDetailView: View {
 /// Vertical event timeline. Milestones get a filled node; new figures are called out.
 struct TimelineView_: View {
     @Environment(AppModel.self) private var model
-    let entries: [TimelineEntry]
+    let entries: [StoryTimelineEntry]
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in

@@ -46,7 +46,7 @@ public struct RushPlanner: Sendable {
 
 // MARK: - Event timelines (e.g. an air accident unfolding over hours)
 
-public struct TimelineEntry: Sendable, Equatable, Identifiable {
+public struct StoryTimelineEntry: Sendable, Equatable, Identifiable {
     public var id: String { articleID }
     public var articleID: String
     public var publisherID: String
@@ -63,8 +63,8 @@ public struct TimelineEntry: Sendable, Equatable, Identifiable {
 /// Pure text heuristics; on Apple Intelligence devices the app may add a one-line model
 /// caption per milestone, which must still pass FactGuard against that article.
 public enum TimelineBuilder {
-    public static func build(_ articles: [Article], duplicateSimilarity: Double = 0.88) -> [TimelineEntry] {
-        var entries: [TimelineEntry] = []
+    public static func build(_ articles: [Article], duplicateSimilarity: Double = 0.88) -> [StoryTimelineEntry] {
+        var entries: [StoryTimelineEntry] = []
         var knownTokens = Set<String>()
         var knownFigures = Set<String>()
         for a in articles.sorted(by: { ($0.publishedAt, $0.id) < ($1.publishedAt, $1.id) }) {
@@ -84,7 +84,7 @@ public enum TimelineBuilder {
             let newTokens = tokens.subtracting(knownTokens)
             let newFigures = figures.subtracting(knownFigures).sorted()
             let milestone = entries.isEmpty || !newFigures.isEmpty || newTokens.count >= 4
-            entries.append(TimelineEntry(articleID: a.id, publisherID: a.publisherID, time: a.publishedAt,
+            entries.append(StoryTimelineEntry(articleID: a.id, publisherID: a.publisherID, time: a.publishedAt,
                                          headline: a.title, url: a.url, claim: ClaimCueTagger.kind(of: text),
                                          isMilestone: milestone, newFigures: entries.isEmpty ? [] : newFigures,
                                          alsoReportedBy: []))
