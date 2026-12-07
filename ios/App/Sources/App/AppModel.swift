@@ -23,7 +23,7 @@ final class AppModel {
     private var fetcher = FeedFetcher()
     private var clusterer = StoryClusterer(embedder: NLSentenceEmbedder())
     private let builder = ArticleBuilder(languageDetector: NLLanguageDetector())
-    private let ranker = FeedRanker()
+    private var ranker: FeedRanker { FeedRanker(weights: library.dna.weights()) }
     private let router = AIRouter()
     private let probe = CapabilityProbe()
     private var catalogue: [FeedSource] = []
@@ -97,8 +97,9 @@ final class AppModel {
     }
 
     func rerank() {
-        ranked = ranker.rank(stories, profile: library.profile, prefs: library.prefs,
-                             seen: library.seenStoryIDs, now: Date())
+        let raw = ranker.rank(stories, profile: library.profile, prefs: library.dna.preferences(base: library.prefs),
+                              seen: library.seenStoryIDs, now: Date())
+        ranked = library.dna.adjust(raw)
     }
 
     // MARK: Feeds per tab
@@ -143,17 +144,51 @@ final class AppModel {
         let caps = probe.snapshot(userAllowsPCC: allowPrivateCloudCompute)
         let tokens = input.sources.reduce(0) { $0 + ($1.title.count + $1.text.count) / 4 } + 400
         var chain: [any Summarizing] = []
-        switch router.route(.summarize(mode: mode, language: language, estimatedTokens: tokens, interactive: true), caps: caps) {
+        switch router.route(.summarize(mode: mode, language: language, estimatedTokens: tokens, interactive: true), caps: caps, mode: library.aiMode) {
         case .onDeviceModel:
             #if canImport(FoundationModels)
             chain.append(FoundationModelsSummarizer())
             #endif
         default: break
         }
-        let result = await SummaryPipeline(chain: chain).run(input, mode: mode)
+        var result = await SummaryPipeline(chain: chain).run(input, mode: mode)
+        // Evidence gate: every sentence must be supported by permitted sources (fully, for consequential stories).
+        if result.isAIGenerated, !evidence(for: story, text: result.body).passes {
+            result = await SummaryPipeline(chain: []).run(input, mode: mode)   // extractive fallback
+        }
         summaries[key] = result
         return result
     }
+
+    // MARK: Evidence Mode, What Changed?, Catch Me Up
+
+    func evidence(for story: Story, text: String) -> EvidenceReport {
+        let feedsByID = Dictionary(activeFeeds.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let sources = articles(of: story).map { a in
+            EvidenceSource(articleID: a.id, publisherID: a.publisherID, publishedAt: a.publishedAt, text: a.analysableText,
+                           simhash: a.simhash, isOfficialSource: publishers[a.publisherID]?.isOfficialSource ?? false,
+                           excerptDisplayAllowed: feedsByID[a.feedID]?.permissions.displayExcerpt ?? false)
+        }
+        let strict = EvidenceEngine.requiresStrictValidation(topics: story.topics, text: story.representativeTitle)
+        return EvidenceEngine.analyse(text, sources: sources, strict: strict)
+    }
+
+    func markSeen(_ story: Story) {
+        library.seen[story.id] = SeenVersion(story: story, articles: articles(of: story), at: Date())
+        Task { await store.saveLibrary(library) }
+    }
+
+    func whatChanged(_ story: Story) -> StoryDelta? {
+        guard let seen = library.seen[story.id] else { return nil }
+        let d = WhatChanged.delta(story: story, articles: articles(of: story), seen: seen)
+        return d.newArticles.isEmpty ? nil : d
+    }
+
+    func catchUp(_ request: CatchUpRequest) -> CatchUpBriefing {
+        CatchUpPlanner().plan(request, ranked: ranked, articles: articles, seen: library.seen, now: Date())
+    }
+
+    var capabilities: DeviceCapabilities { probe.snapshot(userAllowsPCC: allowPrivateCloudCompute) }
 
     // MARK: Library actions
 

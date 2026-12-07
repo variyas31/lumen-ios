@@ -425,3 +425,173 @@ let openFeed = FeedSource(id: "f1", publisherID: "fixture-bank", url: URL(string
         #expect(m.suggestedMode(at: evening, calendar: cal) == .detailed)
     }
 }
+
+// MARK: - New master spec: AI modes, Evidence Mode, What Changed, Catch Me Up, Connect the Dots, News DNA, tools
+
+@Suite struct AIModeTests {
+    let router = AIRouter()
+    let caps = DeviceCapabilities(onDeviceModel: .available, onDeviceModelLanguages: ["en"], privateCloudComputeAvailable: true)
+
+    @Test func disabledNeverGenerates() {
+        #expect(router.route(.summarize(mode: .standard, language: "en", estimatedTokens: 500, interactive: true), caps: caps, mode: .disabled) == .extractive)
+        if case .unavailable = router.route(.companionAnswer(language: "en", estimatedTokens: 300), caps: caps, mode: .disabled) {} else { Issue.record("companion must be off") }
+        #expect(router.route(.embed(language: "en"), caps: caps, mode: .disabled) == .lexical)
+    }
+
+    @Test func minimalKeepsCardsExtractiveButAnswersOnRequest() {
+        #expect(router.route(.summarize(mode: .standard, language: "en", estimatedTokens: 500, interactive: false), caps: caps, mode: .minimal) == .extractive)
+        #expect(router.route(.summarize(mode: .detailed, language: "en", estimatedTokens: 500, interactive: true), caps: caps, mode: .minimal) == .onDeviceModel)
+    }
+
+    @Test func fullyLocalBlocksPCCEnhancedAllowsIt() {
+        var c = caps; c.userAllowsPrivateCloudCompute = true
+        let big = AITask.companionAnswer(language: "en", estimatedTokens: 20_000)
+        #expect(router.route(big, caps: c, mode: .fullyLocal) != .privateCloudCompute)
+        #expect(router.route(big, caps: caps, mode: .enhanced) == .privateCloudCompute)
+    }
+
+    @Test func lowPowerDefersBackground() {
+        #expect(router.route(.backgroundEnrichment(language: "en"), caps: caps, mode: .lowPower) == .defer_)
+        #expect(router.route(.summarize(mode: .standard, language: "en", estimatedTokens: 500, interactive: false), caps: caps, mode: .lowPower) == .extractive)
+    }
+}
+
+@Suite struct EvidenceTests {
+    let t0 = refNow
+    var sources: [EvidenceSource] {
+        [EvidenceSource(articleID: "a1", publisherID: "p1", publishedAt: t0, text: "The central bank raised its cash rate to 4.10 per cent on Tuesday. Officials said inflation remained too high, and the governor warned households that further moves were possible this year as wages and rents kept climbing.", isOfficialSource: true),
+         EvidenceSource(articleID: "a2", publisherID: "p2", publishedAt: t0.addingTimeInterval(600), text: "SYDNEY (Reuters) - The central bank raised its cash rate to 4.10 per cent on Tuesday, citing high inflation."),
+         EvidenceSource(articleID: "a3", publisherID: "p3", publishedAt: t0.addingTimeInterval(900), text: "SYDNEY (Reuters) - The central bank raised its cash rate to 4.10 per cent on Tuesday, citing stubborn inflation.")]
+    }
+
+    @Test func supportedClaimCountsIndependentSourcesNotWireCopies() {
+        let r = EvidenceEngine.analyse("The central bank raised its cash rate to 4.10 per cent on Tuesday.", sources: sources, strict: true)
+        let rec = try! #require(r.records.first)
+        #expect(rec.status == .supported)
+        #expect(rec.supports.count == 3)
+        #expect(rec.independentSourceCount == 2, "two Reuters copies count once")
+        #expect(rec.kind == .official)
+        #expect(rec.firstReportedAt == t0)
+        #expect(r.passes)
+    }
+
+    @Test func negationFlipIsCaught() {
+        let r = EvidenceEngine.analyse("The central bank did not raise its cash rate on Tuesday.", sources: sources, strict: false)
+        #expect(r.records.first?.status == .unsupported)
+        #expect(!r.passes)
+    }
+
+    @Test func wrongDayAndNumberAreCaught() {
+        let r = EvidenceEngine.analyse("The central bank raised its cash rate to 4.25 per cent on Wednesday.", sources: sources, strict: false)
+        let issues = r.records.first?.issues ?? []
+        #expect(issues.contains(.numberNotInSupport("4.25")))
+        #expect(issues.contains(.dateNotInSupport("wednesday")))
+        #expect(!r.passes)
+    }
+
+    @Test func strictTopicsDetected() {
+        #expect(EvidenceEngine.requiresStrictValidation(topics: [.sport], text: "Police arrested two men after the match"))
+        #expect(!EvidenceEngine.requiresStrictValidation(topics: [.culture], text: "A new museum opens in Lisbon"))
+    }
+}
+
+@Suite struct WhatChangedAndCatchUpTests {
+    @Test func deltaShowsOnlyNewDevelopments() {
+        let a1 = article("w1", "Passenger plane crashes near airport", publisher: "p1", hoursAgo: 6)
+        let a2 = article("w2", "Officials confirm 62 people were on board the crashed plane", publisher: "p2", hoursAgo: 2)
+        var story = Story(id: "s", articleIDs: ["w1"], publisherIDs: ["p1"], firstReportedAt: a1.publishedAt, lastUpdatedAt: a1.publishedAt,
+                          topics: [.world], countryCodes: [], representativeTitle: a1.title, centroidSimhash: a1.simhash)
+        let seen = SeenVersion(story: story, articles: [a1], at: refNow.addingTimeInterval(-5 * 3600))
+        story.articleIDs.append("w2"); story.lastUpdatedAt = a2.publishedAt
+        let d = WhatChanged.delta(story: story, articles: [a1, a2], seen: seen)
+        #expect(d.newArticles.map(\.id) == ["w2"])
+        #expect(d.newFigures == ["62"])
+        #expect(d.hasMeaningfulChange)
+    }
+
+    @Test func catchUpSkipsReadUnchangedStories() {
+        let a = article("r1", "Budget passes parliament", publisher: "p1", hoursAgo: 3)
+        let story = Story(id: "read", articleIDs: ["r1"], publisherIDs: ["p1"], firstReportedAt: a.publishedAt, lastUpdatedAt: a.publishedAt,
+                          topics: [.politics], countryCodes: [], representativeTitle: a.title, centroidSimhash: a.simhash)
+        let b = article("n1", "Wildfire forces evacuations in the north", publisher: "p2", hoursAgo: 2)
+        let other = Story(id: "new", articleIDs: ["n1"], publisherIDs: ["p2"], firstReportedAt: b.publishedAt, lastUpdatedAt: b.publishedAt,
+                          topics: [.climate], countryCodes: [], representativeTitle: b.title, centroidSimhash: b.simhash)
+        let ranked = [story, other].map { RankedStory(story: $0, score: 1, explanation: .init(reasons: [])) }
+        let seen = ["read": SeenVersion(story: story, articles: [a], at: refNow.addingTimeInterval(-3600))]
+        let brief = CatchUpPlanner().plan(CatchUpRequest(since: .lastSession(refNow.addingTimeInterval(-12 * 3600)), budgetSeconds: 120),
+                                          ranked: ranked, articles: ["r1": a, "n1": b], seen: seen, now: refNow)
+        #expect(brief.items.map(\.ranked.story.id) == ["new"])
+        #expect(brief.latestSourceAt == b.publishedAt)
+    }
+}
+
+@Suite struct ContextGraphTests {
+    @Test func documentedCoMentionsNeedTwoStories() {
+        var g = ContextGraph()
+        let ex = CapitalisedPhraseExtractor()
+        func s(_ id: String) -> Story {
+            Story(id: id, articleIDs: [], publisherIDs: [], firstReportedAt: refNow, lastUpdatedAt: refNow, topics: [], countryCodes: [],
+                  representativeTitle: id, centroidSimhash: 0)
+        }
+        g.add(story: s("s1"), texts: ["Rates rose after Michele Bullock spoke at the Reserve Bank."], extractor: ex)
+        g.add(story: s("s2"), texts: ["Housing prices fell, the Reserve Bank said, as Michele Bullock warned on inflation."], extractor: ex)
+        g.add(story: s("s3"), texts: ["Fans cheered as the Matildas won in Perth."], extractor: ex)
+        let rel = g.related(to: "Reserve Bank")
+        #expect(rel.contains { $0.name.contains("Bullock") && $0.edge.storyIDs == ["s1", "s2"] })
+        #expect(rel.allSatisfy { !$0.name.contains("Matildas") })
+        #expect(rel.first?.edge.label == "Mentioned together in 2 stories")
+        #expect(g.relatedStories(to: "s1").map(\.storyID) == ["s2"])
+    }
+}
+
+@Suite struct NewsDNATests {
+    @Test func dialsChangeWeightsAndOrder() {
+        var dna = NewsDNA(name: "Test")
+        dna.importanceVsPersonal = 1
+        let w = dna.weights()
+        #expect(abs(w.importance + w.affinity + w.freshness + w.local - 1) < 1e-9)
+        #expect(w.importance > w.affinity)
+        dna.topicDial = ["entertainment": -1, "science": 1]
+        let mk = { (id: String, t: Topic) in RankedStory(story: Story(id: id, articleIDs: [], publisherIDs: [], firstReportedAt: refNow,
+                         lastUpdatedAt: refNow, topics: [t], countryCodes: [], representativeTitle: id, centroidSimhash: 0), score: 1, explanation: .init(reasons: [])) }
+        let out = dna.adjust([mk("e", .entertainment), mk("s", .science)])
+        #expect(out.map(\.story.id) == ["s", "e"])
+        #expect(NewsDNA.presets.map(\.name).contains("Work"))
+    }
+
+    @Test func myWorldHidesEmptyModules() {
+        let c = MyWorldContext(now: ISO8601DateFormatter().date(from: "2026-12-01T08:00:00Z")!, importantStoryCount: 5, overnightChanges: 2)
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        let mods = MyWorldPlanner.modules(layout: MyWorldLayout(), context: c, calendar: cal)
+        #expect(mods.contains(.whatChangedOvernight))
+        #expect(!mods.contains(.followedStories), "no followed updates: module hidden, no filler")
+        #expect(!mods.contains(.listen))
+        #expect(MyWorldPlanner.greeting(at: c.now, calendar: cal) == "Good morning")
+    }
+}
+
+@Suite struct AppToolTests {
+    let policy = ActionPolicy()
+
+    @Test func untrustedContentCannotAct() {
+        #expect(policy.validate([.refreshNews], origin: .untrustedContent, knownStoryIDs: []) == .failure(.notAllowedFromUntrustedContext))
+    }
+
+    @Test func validatesArgumentsAndStories() {
+        #expect(policy.validate([.openStory(id: "ghost")], origin: .userRequest, knownStoryIDs: ["s1"]) == .failure(.unknownStory("ghost")))
+        #expect(policy.validate([.adjustTopic("entertainment", delta: -3)], origin: .userRequest, knownStoryIDs: []) == .failure(.invalidArgument("delta -3.0")))
+        #expect(policy.validate([.translateStory(id: "s1", language: "xx")], origin: .userRequest, knownStoryIDs: ["s1"]) == .failure(.invalidArgument("language xx")))
+        #expect(policy.validate(Array(repeating: .refreshNews, count: 7), origin: .userRequest, knownStoryIDs: []) == .failure(.tooManyActions(limit: 6)))
+    }
+
+    @Test func compoundRequestPartitionsByRisk() {
+        // "Make the text slightly larger, less entertainment, and a 5-minute AU+IN briefing every morning"
+        let actions: [AppAction] = [.adjustTextSize(steps: 1), .adjustTopic("entertainment", delta: -0.4),
+                                    .generateBriefing(minutes: 5, countries: ["AU", "IN"], schedule: BriefingSchedule(hour: 7, minute: 0))]
+        guard case .success(let ok) = policy.validate(actions, origin: .userRequest, knownStoryIDs: []) else { Issue.record("should validate"); return }
+        let (now, confirm) = policy.partition(ok)
+        #expect(now.count == 2)
+        #expect(confirm.count == 1, "scheduled briefing needs confirmation")
+        #expect(policy.risk(of: .deleteReadingHistory) == .confirmDestructive)
+    }
+}

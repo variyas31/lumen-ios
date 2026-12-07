@@ -1,15 +1,20 @@
 # XcodeGen spec. On a Mac: `brew install xcodegen && cd ios && xcodegen` -> Lumen.xcodeproj
 name: Lumen
 options:
-  bundleIdPrefix: app.lumen          # placeholder: replace with your reverse-DNS prefix
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
+configs:
+  DebugFree: debug        # DEFAULT: free Apple ID (Personal Team). No App Groups / iCloud / push.
+  Debug: debug            # paid Apple Developer Program
+  Release: release
 settings:
   base:
+    LUMEN_BUNDLE_PREFIX: com.yourname   # CHANGE: must be unique to you, e.g. com.variyas
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
-    DEVELOPMENT_TEAM: ""              # REQUIRED: your Apple Developer Team ID
+    DEVELOPMENT_TEAM: ""              # Pick your Personal Team in Xcode > Signing & Capabilities (or set its ID here)
+    CODE_SIGN_STYLE: Automatic
     TARGETED_DEVICE_FAMILY: "1"       # iPhone only
 packages:
   LumenKit:
@@ -25,14 +30,22 @@ targets:
       - package: LumenKit
         product: LumenDesign
       - target: LumenWidgets
-    entitlements:
-      path: App/Lumen.entitlements
-      properties:
-        com.apple.security.application-groups: [group.app.lumen]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(LUMEN_BUNDLE_PREFIX).lumen
+      configs:
+        DebugFree:
+          CODE_SIGN_ENTITLEMENTS: App/Lumen-Free.entitlements
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG FREE_PROVISIONING
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: App/Lumen.entitlements
+        Release:
+          CODE_SIGN_ENTITLEMENTS: App/Lumen.entitlements
     info:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Lumen
+        LumenAppGroup: group.$(LUMEN_BUNDLE_PREFIX).lumen
         UILaunchScreen: {}
         UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: true }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -44,17 +57,34 @@ targets:
   LumenWidgets:
     type: app-extension
     platform: iOS
-    sources: [Widgets/Sources]
-    entitlements:
-      path: Widgets/LumenWidgets.entitlements
-      properties:
-        com.apple.security.application-groups: [group.app.lumen]
+    sources:
+      - Widgets/Sources
+      - path: App/Resources/feed_catalogue.json   # free mode: the widget fetches verified feeds itself
+    dependencies:
+      - package: LumenKit
+        product: LumenCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(LUMEN_BUNDLE_PREFIX).lumen.widgets
+      configs:
+        DebugFree:
+          CODE_SIGN_ENTITLEMENTS: Widgets/LumenWidgets-Free.entitlements
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG FREE_PROVISIONING
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: Widgets/LumenWidgets.entitlements
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Widgets/LumenWidgets.entitlements
     info:
       path: Widgets/Info.plist
       properties:
         CFBundleDisplayName: Lumen Widgets
+        LumenAppGroup: group.$(LUMEN_BUNDLE_PREFIX).lumen
         NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
 schemes:
   Lumen:
     build: { targets: { Lumen: all } }
-    test: { targets: [] }
+    run: { config: DebugFree }
+    archive: { config: Release }
+  Lumen (Paid account):
+    build: { targets: { Lumen: all } }
+    run: { config: Debug }

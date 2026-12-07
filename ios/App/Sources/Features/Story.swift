@@ -203,6 +203,20 @@ struct StoryDetailView: View {
                     AIDisclosure(summary: s)
                 } else { SkeletonLines(count: 5) }
 
+                if let delta = model.whatChanged(story) {
+                    section("What changed since you last read") {
+                        ForEach(delta.newArticles) { a in
+                            Label(a.title, systemImage: "sparkle").textStyle(Tokens.Typography.body).foregroundStyle(Theme.ink)
+                        }
+                        if !delta.newFigures.isEmpty {
+                            Text("New figures: " + delta.newFigures.joined(separator: ", ")).textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkSecondary)
+                        }
+                    }
+                }
+                if let s = summary, !s.body.isEmpty {
+                    DisclosureGroup("Evidence") { EvidenceView(report: model.evidence(for: story, text: s.body)) }
+                        .textStyle(Tokens.Typography.label)
+                }
                 section("Coverage") {
                     ForEach(model.articles(of: story)) { a in
                         Button { openURL(a.url) } label: {
@@ -224,6 +238,7 @@ struct StoryDetailView: View {
         }
         .background(Theme.canvas)
         .task(id: "\(story.id)-\(mode.rawValue)") { summary = await model.summary(for: story, mode: mode) }
+        .onDisappear { model.markSeen(story) }
     }
 
     @ViewBuilder func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
@@ -284,5 +299,44 @@ struct StoryControls: View {
         .controlSize(.extraLarge)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.surfaceRaised)
+    }
+}
+
+/// Evidence Mode: each sentence, its status, which publishers support it, how many are independent.
+struct EvidenceView: View {
+    @Environment(AppModel.self) private var model
+    let report: EvidenceReport
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.lg) {
+            ForEach(Array(report.records.enumerated()), id: \.offset) { _, r in
+                VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+                    Text(r.claim).textStyle(Tokens.Typography.body).foregroundStyle(Theme.ink)
+                    HStack(spacing: Tokens.Space.sm) {
+                        Label(r.kind.rawValue.capitalized, systemImage: Theme.claim(r.kind).symbol).foregroundStyle(Theme.claim(r.kind).color)
+                        Text(statusText(r)).foregroundStyle(Theme.inkSecondary)
+                    }
+                    .textStyle(Tokens.Typography.meta)
+                    ForEach(r.supports, id: \.articleID) { s in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(model.publisherName(s.publisherID)) · \(s.publishedAt.formatted(date: .abbreviated, time: .shortened))")
+                                .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
+                            if let e = s.excerpt { Text("\u{201C}\(e)\u{201D}").textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkSecondary) }
+                        }
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Text(report.strict ? "Strict checking applied (consequential topic)." : "Standard checking applied.")
+                .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
+        }
+    }
+
+    func statusText(_ r: EvidenceRecord) -> String {
+        switch r.status {
+        case .supported: "Supported by \(r.independentSourceCount) independent source\(r.independentSourceCount == 1 ? "" : "s")"
+        case .partiallySupported: "Partly supported"
+        case .unsupported: "Not found in sources"
+        case .disputed: "Sources disagree"
+        }
     }
 }

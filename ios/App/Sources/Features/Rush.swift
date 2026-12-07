@@ -27,17 +27,32 @@ struct RushView: View {
         }
     }
 
+    enum SinceChoice: String, CaseIterable, Identifiable { case lastVisit = "Since my last visit", thisMorning = "This morning", yesterday = "Since yesterday", lastWeek = "Last week"; var id: String { rawValue } }
+    @State private var since: SinceChoice = .lastVisit
+    @State private var coverage: CatchUpBriefing?
+
     private var picker: some View {
         VStack(spacing: Tokens.Space.xl) {
-            Text("How much time do you have?").textStyle(Tokens.Typography.display).multilineTextAlignment(.center)
-            ForEach([60.0, 180, 300], id: \.self) { secs in
-                Button {
-                    let plan = RushPlanner().plan(ranked: model.ranked, budgetSeconds: secs, now: Date())
-                    deck = plan.stories; mode = plan.mode; budget = secs
-                } label: {
-                    Text("\(Int(secs / 60)) minute\(secs > 60 ? "s" : "")").textStyle(Tokens.Typography.headlineSm).frame(maxWidth: 320)
+            Text("Catch me up").textStyle(Tokens.Typography.display).multilineTextAlignment(.center)
+            Picker("Period", selection: $since) { ForEach(SinceChoice.allCases) { Text($0.rawValue).tag($0) } }
+                .pickerStyle(.menu)
+            Text("How much time do you have?").textStyle(Tokens.Typography.headlineSm)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 120))], spacing: Tokens.Space.md) {
+                ForEach([60.0, 120, 300, 600, 900], id: \.self) { secs in
+                    Button {
+                        let s: CatchUpRequest.Since = switch since {
+                        case .lastVisit: .lastSession(model.library.lastSessionAt ?? Date().addingTimeInterval(-86_400))
+                        case .thisMorning: .thisMorning
+                        case .yesterday: .yesterday
+                        case .lastWeek: .lastWeek
+                        }
+                        let brief = model.catchUp(CatchUpRequest(since: s, budgetSeconds: secs))
+                        deck = brief.items.map(\.ranked); mode = brief.mode; coverage = brief; budget = secs
+                    } label: {
+                        Text("\(Int(secs / 60)) min").textStyle(Tokens.Typography.headlineSm).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glassProminent).controlSize(.extraLarge)
                 }
-                .buttonStyle(.glassProminent).controlSize(.extraLarge)
             }
         }
         .padding(Tokens.Space.xxl)
@@ -45,6 +60,10 @@ struct RushView: View {
 
     private var cards: some View {
         VStack(spacing: Tokens.Space.xl) {
+            if let c = coverage {
+                Text("Covers \(c.coverageStart.formatted(date: .abbreviated, time: .shortened)) to now\(c.latestSourceAt.map { " · latest source \($0.formatted(date: .omitted, time: .shortened))" } ?? "")")
+                    .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkTertiary)
+            }
             ProgressView(value: Double(index), total: Double(max(1, deck.count)))
                 .tint(Theme.ink).padding(.horizontal, Tokens.Space.xl)
                 .accessibilityLabel("Story \(index + 1) of \(deck.count)")

@@ -106,6 +106,7 @@ public enum ClaimCueTagger {
                        "according to reports", "more to follow"]),
         (.opinion, ["opinion:", "comment:", "op-ed", "editorial:", "column:", "view:"]),
         (.analysis, ["analysis:", "explainer:", "explained:", "what we know", "why it matters"]),
+        (.estimate, ["estimated", "an estimated", "estimates suggest", "approximately", "roughly"]),
         (.prediction, ["forecast", "expected to", "could reach", "projected to", "set to"]),
     ]
 

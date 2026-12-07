@@ -1,8 +1,10 @@
 # Roadmap and implementation tracker
 
+See also [SPEC_RECONCILIATION.md](SPEC_RECONCILIATION.md) for status against every section of the iPhone-native master spec, and [RUN_ON_MY_IPHONE.md](RUN_ON_MY_IPHONE.md) for free-Apple-ID setup.
+
 Legend: ✅ done and tested here · 🟡 written, not yet compiled (needs Xcode on a Mac) · ⬜ not started · ⛔ blocked on an external item
 
-**Important:** this sandbox cannot download a Swift toolchain, so no Swift code in this repo has been compiled yet. The 36 `LumenCore` tests were reviewed by hand against the code; the first real run is `swift test` on a Mac or the macOS CI job. Expect a short round of compile fixes, mostly in the app target.
+**Important:** this sandbox cannot download a Swift toolchain, so no Swift code in this repo has been compiled yet. The 52 `LumenCore` tests were reviewed by hand against the code; the first real run is `swift test` on a Mac or the macOS CI job. Expect a short round of compile fixes, mostly in the app target.
 
 ## Phase 1: foundation (this milestone)
 
@@ -31,8 +33,22 @@ Legend: ✅ done and tested here · 🟡 written, not yet compiled (needs Xcode 
 | Bundled feed catalogue with licence status | ✅ (URLs unverified) | App/Resources/feed_catalogue.json |
 | Optional server schema (parked) | ✅ applied to Postgres 16 | optional-server/ |
 
+## Added 7 Dec (new master spec)
+| Item | State | Where |
+|---|---|---|
+| AI operating modes + AI status page | 🟡 + tests | Intelligence/AIRouting.swift, Features/Screens.swift |
+| Evidence Mode engine + panel, evidence gate on AI summaries | 🟡 + tests | Intelligence/EvidenceEngine.swift, Features/Story.swift |
+| What Changed? + Catch Me Up | 🟡 + tests | Experiences/CatchUp.swift, Features/Rush.swift |
+| Connect the Dots graph | 🟡 + tests | Intelligence/ContextGraph.swift |
+| News DNA + profiles, My World planner | 🟡 + tests | Personalisation/NewsDNA.swift |
+| Companion action policy (typed tools) | 🟡 + tests | Intelligence/AppTools.swift |
+| SwiftData schema (not yet wired) | 🟡 | App/Sources/Core/Persistence |
+| Optional ad module (off) | 🟡 | App/Sources/Services/Advertising |
+| Free Apple ID build config + self-fetching widget fallback | 🟡 | ios/project.yml, Widgets/ |
+| Known issue: adding fields to `LocalStore.Library` makes old library.json undecodable (it is moved aside, not crashed on). Acceptable pre-release; SwiftData migration replaces it. | ⚠️ | |
+
 ## Phase 2: make it real on device (next)
-- ⛔ Compile + fix on Xcode 27.1, run tests (needs your Mac or CI on a GitHub repo)
+- ⛔ Compile + fix on Xcode 27.1, run tests (needs your Mac; paste errors into the thread)
 - ⬜ Router object for deep links (lumen://story/id, lumen://rush) and two-pane selection
 - ⬜ "Add a source" screen: paste URL / OPML import / suggested `userAddOnly` feeds
 - ⬜ Topic refinement + claim tagging with Foundation Models `@Generable` during charging

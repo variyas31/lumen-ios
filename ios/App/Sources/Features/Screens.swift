@@ -203,9 +203,12 @@ struct SettingsView: View {
                 Button("Reset what Lumen has learned", role: .destructive) { m.library.profile.reset(); m.rerank() }
             }
             Section {
-                Toggle("Allow Private Cloud Compute", isOn: $m.allowPrivateCloudCompute)
+                NavigationLink("AI status") { AIStatusView() }
+                Picker("Mode", selection: $m.library.aiMode) { ForEach(AIMode.allCases, id: \.self) { Text($0.title).tag($0) } }
+                    .onChange(of: m.library.aiMode) { _, new in m.allowPrivateCloudCompute = (new == .enhanced) }
+                NavigationLink("News DNA") { NewsDNAView() }
             } header: { Text("Intelligence") } footer: {
-                Text("Off by default. When on, questions too large for the on-device model may use Apple's Private Cloud Compute. Lumen has no servers of its own.")
+                Text(m.library.aiMode.explanation + " Lumen has no servers of its own.")
             }
             Section("Data & privacy") {
                 Button("Delete reading history and cached news", role: .destructive) { Task { await m.store.eraseAll() } }
@@ -216,5 +219,97 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("You")
+    }
+}
+
+// MARK: - AI status (spec §4): what this iPhone can do, in plain words
+
+struct AIStatusView: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let caps = model.capabilities
+        List {
+            Section("This iPhone") {
+                LabeledContent("Apple Intelligence", value: modelText(caps.onDeviceModel))
+                LabeledContent("Languages for AI summaries", value: caps.onDeviceModelLanguages.isEmpty ? "None" : caps.onDeviceModelLanguages.sorted().joined(separator: ", "))
+                LabeledContent("Smart story grouping", value: caps.embeddingLanguages.isEmpty ? "Basic" : "Enhanced")
+                LabeledContent("Temperature", value: caps.thermal >= .serious ? "Warm: AI paused in background" : "Normal")
+                LabeledContent("Low Power Mode", value: caps.lowPowerMode ? "On" : "Off")
+            }
+            Section("Works offline") {
+                Label("Reading saved and cached stories", systemImage: "checkmark")
+                Label("Summaries already prepared", systemImage: "checkmark")
+                Label("Ask about stories on this iPhone", systemImage: caps.onDeviceModel == .available ? "checkmark" : "xmark")
+                Label("New stories need the internet", systemImage: "wifi")
+            }
+            Section("Privacy") {
+                Text("Your reading, interests and questions stay on this iPhone. Fetching news contacts publishers directly. " +
+                     (model.library.aiMode == .enhanced ? "Private Cloud Compute may be used for long questions." : "No cloud AI is used."))
+                    .textStyle(Tokens.Typography.meta)
+            }
+        }
+        .navigationTitle("AI status")
+    }
+
+    func modelText(_ a: DeviceCapabilities.ModelAvailability) -> String {
+        switch a {
+        case .available: "Ready"
+        case .deviceNotEligible: "Not available on this iPhone"
+        case .notEnabled: "Turned off in Settings"
+        case .modelNotReady: "Getting ready"
+        case .unavailable: "Unavailable"
+        }
+    }
+}
+
+// MARK: - News DNA (spec §16)
+
+struct NewsDNAView: View {
+    @Environment(AppModel.self) private var model
+    let dialTopics: [Topic] = [.technology, .business, .economy, .politics, .science, .health, .entertainment, .sport, .world, .local, .climate, .culture]
+    var body: some View {
+        @Bindable var m = model
+        Form {
+            Section("Profiles") {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        ForEach(NewsDNA.presets, id: \.name) { p in
+                            Button(p.name) { m.library.dna = p; m.rerank() }
+                                .buttonStyle(.glass)
+                        }
+                    }
+                }
+            }
+            Section("Topics") {
+                ForEach(dialTopics, id: \.self) { t in
+                    LabeledContent(t.rawValue.capitalized) {
+                        Slider(value: Binding(get: { m.library.dna.topicDial[t.rawValue] ?? 0 },
+                                              set: { m.library.dna.topicDial[t.rawValue] = $0; m.rerank() }), in: -1...1)
+                    }
+                }
+            }
+            Section("Balance") {
+                dial("Local \u{2194} International", \.localVsWorld, low: "International", high: "Local")
+                dial("Familiar \u{2194} New", \.discovery, low: "Familiar", high: "Discover")
+                dial("My interests \u{2194} What matters most", \.importanceVsPersonal, low: "Mine", high: "Important")
+                dial("Short \u{2194} Detailed", \.depth, low: "Short", high: "Detailed")
+                dial("Breaking \u{2194} Analysis", \.breakingVsAnalysis, low: "Breaking", high: "Analysis")
+                dial("Publisher variety", \.publisherDiversity, low: "Relaxed", high: "Mixed")
+            }
+            Section {
+                Toggle("Pause learning", isOn: Binding(get: { m.library.profile.isPaused }, set: { m.library.profile.isPaused = $0 }))
+                Button("Reset my recommendations", role: .destructive) { m.library.profile.reset(); m.library.dna = NewsDNA(name: "My News"); m.rerank() }
+            }
+        }
+        .navigationTitle("News DNA")
+    }
+
+    func dial(_ title: String, _ kp: WritableKeyPath<NewsDNA, Double>, low: String, high: String) -> some View {
+        VStack(alignment: .leading) {
+            Text(title).textStyle(Tokens.Typography.label)
+            Slider(value: Binding(get: { model.library.dna[keyPath: kp] }, set: { model.library.dna[keyPath: kp] = $0; model.rerank() })) {
+                Text(title)
+            } minimumValueLabel: { Text(low).font(.caption2) } maximumValueLabel: { Text(high).font(.caption2) }
+        }
     }
 }

@@ -45,11 +45,14 @@ public enum Tokens {
     public struct ClaimStyle: Sendable, Hashable { public let color: AdaptiveColor; public let symbol: String }
     public static let claim: [String: ClaimStyle] = [
         "confirmed": ClaimStyle(color: AdaptiveColor(light: RGBA(0.1216, 0.4784, 0.3020, 1.0000), dark: RGBA(0.3725, 0.8275, 0.6039, 1.0000)), symbol: "checkmark.seal"),
+        "official": ClaimStyle(color: AdaptiveColor(light: RGBA(0.0588, 0.4314, 0.4549, 1.0000), dark: RGBA(0.3098, 0.7804, 0.8078, 1.0000)), symbol: "building.columns"),
         "developing": ClaimStyle(color: AdaptiveColor(light: RGBA(0.6039, 0.3569, 0.0000, 1.0000), dark: RGBA(0.9490, 0.7020, 0.2980, 1.0000)), symbol: "dot.radiowaves.left.and.right"),
         "allegation": ClaimStyle(color: AdaptiveColor(light: RGBA(0.6078, 0.1725, 0.4353, 1.0000), dark: RGBA(0.9490, 0.5412, 0.7765, 1.0000)), symbol: "quote.bubble"),
         "opinion": ClaimStyle(color: AdaptiveColor(light: RGBA(0.2941, 0.3333, 0.3882, 1.0000), dark: RGBA(0.6549, 0.6902, 0.7451, 1.0000)), symbol: "person.wave.2"),
         "prediction": ClaimStyle(color: AdaptiveColor(light: RGBA(0.0431, 0.4196, 0.6588, 1.0000), dark: RGBA(0.3843, 0.7216, 0.9412, 1.0000)), symbol: "chart.line.uptrend.xyaxis"),
+        "estimate": ClaimStyle(color: AdaptiveColor(light: RGBA(0.4784, 0.3059, 0.0706, 1.0000), dark: RGBA(0.8784, 0.6588, 0.3529, 1.0000)), symbol: "plusminus"),
         "analysis": ClaimStyle(color: AdaptiveColor(light: RGBA(0.2627, 0.2196, 0.7922, 1.0000), dark: RGBA(0.6471, 0.6314, 1.0000, 1.0000)), symbol: "magnifyingglass"),
+        "disputed": ClaimStyle(color: AdaptiveColor(light: RGBA(0.7843, 0.0627, 0.1804, 1.0000), dark: RGBA(1.0000, 0.3529, 0.4314, 1.0000)), symbol: "arrow.left.arrow.right"),
         "unverified": ClaimStyle(color: AdaptiveColor(light: RGBA(0.7059, 0.2353, 0.1176, 1.0000), dark: RGBA(1.0000, 0.5412, 0.4000, 1.0000)), symbol: "exclamationmark.triangle"),
     ]
 

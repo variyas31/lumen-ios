@@ -6,9 +6,9 @@ Nothing in this repository fakes an integration. Items below are required before
 
 | Item | Needed for | Cost | Status |
 |---|---|---|---|
-| Apple Developer Program (individual or organisation) | Device builds, TestFlight, App Store, App Group, background tasks, StoreKit products | US$99/yr | **Required, not set up** |
-| Team ID in `ios/project.yml` (`DEVELOPMENT_TEAM`) and real bundle id prefix (replace `app.lumen`) | Signing | – | **Required** |
-| App Group `group.<your-prefix>.lumen` | Widgets read the app's headlines | – | Create in developer portal |
+| Free Apple ID (Personal Team in Xcode) | Running on your own iPhone now (see RUN_ON_MY_IPHONE.md) | Free | **Chosen for now** (7-day re-sign, 3-app limit) |
+| Unique `LUMEN_BUNDLE_PREFIX` in `ios/project.yml` | Signing | – | **Required** |
+| Apple Developer Program (later) | TestFlight, App Store, App Group (personalised widgets), iCloud sync, real purchases | US$99/yr | Not needed until distribution |
 | A Mac with Xcode 27.1+ | Building the app; iPhone Duo APIs | – | Required (cannot build iOS apps on Linux/Windows) |
 | GitHub repository | Version control + CI (`.github/workflows/ci.yml` uses macOS runners) | Free for public; macOS minutes billed on private | Not attached to this project yet |
 | App Store Connect: subscription group + monthly/annual products | Premium | Apple commission 15-30 % | Phase 4 |

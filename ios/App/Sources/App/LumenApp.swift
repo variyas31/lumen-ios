@@ -52,10 +52,15 @@ enum DeepLink {
 
 /// Writes a compact, non-sensitive payload to the App Group container for widgets.
 enum WidgetBridge {
-    static let appGroup = "group.app.lumen"
+    static var appGroup: String { Bundle.main.object(forInfoDictionaryKey: "LumenAppGroup") as? String ?? "" }
     struct Item: Codable { let id: String; let headline: String; let publisher: String; let topic: String?; let updated: Date }
 
     @MainActor static func publish(model: AppModel) async {
+        #if FREE_PROVISIONING
+        // Free Apple ID: no App Group, so the widget can't read our data. It fetches verified feeds itself.
+        WidgetCenter.shared.reloadAllTimelines()
+        return
+        #else
         let items = model.ranked.prefix(8).map {
             Item(id: $0.story.id, headline: $0.story.representativeTitle,
                  publisher: model.articles(of: $0.story).first.map { model.publisherName($0.publisherID) } ?? "",
@@ -65,6 +70,7 @@ enum WidgetBridge {
               let data = try? JSONEncoder().encode(Array(items)) else { return }
         try? data.write(to: dir.appendingPathComponent("widget_headlines.json"), options: .atomic)
         WidgetCenter.shared.reloadAllTimelines()
+        #endif
     }
 }
 

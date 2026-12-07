@@ -66,12 +66,66 @@ public enum AIRoute: Sendable, Equatable {
     case unavailable(reason: String) // tell the user plainly; never fake it
 }
 
+/// User-selectable operating modes (Settings > Intelligence). Explained in plain words in the AI status page.
+public enum AIMode: String, Codable, CaseIterable, Sendable {
+    case fullyLocal     // on-device only; Private Cloud Compute never used
+    case automatic      // on-device first; PCC only if the user separately allowed it
+    case enhanced       // on-device first; PCC allowed for tasks the device can't do
+    case lowPower       // generation only when the user asks; background AI deferred
+    case minimal        // card summaries are extractive; generation only in Ask AI and detail views on request
+    case disabled       // no AI at all: publisher text, deterministic ranking, lexical search
+
+    public var title: String {
+        switch self {
+        case .fullyLocal: "Fully Local"
+        case .automatic: "Automatic"
+        case .enhanced: "Enhanced Intelligence"
+        case .lowPower: "Low Power"
+        case .minimal: "Minimal AI"
+        case .disabled: "AI Off"
+        }
+    }
+
+    public var explanation: String {
+        switch self {
+        case .fullyLocal: "Everything runs on this iPhone. Nothing is sent to any cloud, including Apple's."
+        case .automatic: "Uses Apple Intelligence on this iPhone and simpler methods when it can't."
+        case .enhanced: "Like Automatic, and may use Apple's Private Cloud Compute for long questions. Apple can't see or keep your data."
+        case .lowPower: "Saves battery: AI only runs when you ask for it."
+        case .minimal: "Stories show key sentences from the sources. AI only runs when you open Ask or choose a reading mode."
+        case .disabled: "No AI. You see publishers' own headlines and text, ranked by simple rules."
+        }
+    }
+}
+
 /// Picks the best permitted way to run each AI task. Order of preference follows the product rule:
 /// cached > on-device model > efficient local algorithm > opt-in Private Cloud Compute > honest "unavailable".
 public struct AIRouter: Sendable {
     public init() {}
 
-    public func route(_ task: AITask, caps: DeviceCapabilities, hasCachedResult: Bool = false) -> AIRoute {
+    public func route(_ task: AITask, caps original: DeviceCapabilities, mode: AIMode = .automatic,
+                      hasCachedResult: Bool = false) -> AIRoute {
+        var caps = original
+        switch mode {
+        case .fullyLocal: caps.userAllowsPrivateCloudCompute = false
+        case .enhanced: caps.userAllowsPrivateCloudCompute = true
+        case .lowPower: caps.lowPowerMode = true; caps.isCharging = false; caps.userAllowsPrivateCloudCompute = false
+        case .automatic, .minimal: break
+        case .disabled:
+            switch task {
+            case .summarize: return hasCachedResult ? .cached : .extractive
+            case .companionAnswer: return .unavailable(reason: "AI is turned off. Turn it on in Settings > Intelligence.")
+            case .translate: return .unavailable(reason: "Translation is off while AI is turned off.")
+            case .embed, .backgroundEnrichment: return .lexical
+            }
+        }
+        if mode == .minimal {
+            switch task {
+            case let .summarize(_, _, _, interactive) where !interactive: return hasCachedResult ? .cached : .extractive
+            case .backgroundEnrichment: return .lexical
+            default: break
+            }
+        }
         if hasCachedResult { return .cached }
         let constrained = caps.thermal >= .serious || (caps.lowPowerMode && !caps.isCharging)
             || ((caps.batteryLevel ?? 1) < 0.15 && !caps.isCharging)

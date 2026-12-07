@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import LumenCore
 
 // Home Screen (small/medium/large), Lock Screen (rectangular/inline) and StandBy (small, full-colour
 // or vibrant). Reads the payload the app writes to the App Group after each refresh; never fetches
@@ -10,7 +11,38 @@ struct HeadlineItem: Codable, Hashable { let id: String; let headline: String; l
 struct HeadlinesEntry: TimelineEntry { let date: Date; let items: [HeadlineItem] }
 
 struct HeadlinesProvider: TimelineProvider {
-    static let appGroup = "group.app.lumen"
+    static var appGroup: String { Bundle.main.object(forInfoDictionaryKey: "LumenAppGroup") as? String ?? "" }
+
+    /// Free Apple ID builds have no App Group. Instead of a dead widget, fetch the bundled *verified*
+    /// feeds directly (a few KB with no AI), group duplicates and rank by breadth of coverage.
+    /// Not personalised: personalisation lives in the app's private storage.
+    static func fetchDirect() async -> [HeadlineItem] {
+        guard let url = Bundle.main.url(forResource: "feed_catalogue", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let catalogue = try? JSONDecoder().decode(WidgetCatalogue.self, from: data) else { return [] }
+        let names = Dictionary(catalogue.publishers.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+        let feeds = catalogue.feeds.filter { $0.isFetchable(releaseBuild: true) }.prefix(4)
+        let builder = ArticleBuilder()
+        var articles: [Article] = []
+        for feed in feeds {
+            var req = URLRequest(url: feed.url, timeoutInterval: 8)
+            req.setValue("Lumen/0.1 (iOS widget)", forHTTPHeaderField: "User-Agent")
+            guard let result = try? await URLSession.shared.data(for: req),
+                  let parsed = try? FeedParser.parse(result.0) else { continue }
+            articles += builder.build(entries: parsed.entries, feed: feed, feedLanguage: parsed.language, now: Date())
+        }
+        var clusterer = StoryClusterer()
+        clusterer.add(articles)
+        let byID = Dictionary(articles.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return clusterer.stories
+            .sorted { (FeedRanker.importance($0), $0.lastUpdatedAt) > (FeedRanker.importance($1), $1.lastUpdatedAt) }
+            .prefix(8)
+            .map { s in
+                let pub = s.articleIDs.first.flatMap { byID[$0]?.publisherID } ?? ""
+                return HeadlineItem(id: s.id, headline: s.representativeTitle, publisher: names[pub] ?? pub,
+                                    topic: s.topics.first?.rawValue, updated: s.lastUpdatedAt)
+            }
+    }
 
     func load() -> [HeadlineItem] {
         guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup),
@@ -25,12 +57,23 @@ struct HeadlinesProvider: TimelineProvider {
         completion(HeadlinesEntry(date: .now, items: load()))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<HeadlinesEntry>) -> Void) {
+        #if FREE_PROVISIONING
+        nonisolated(unsafe) let done = completion   // WidgetKit's completion handler predates Sendable annotations
+        Task {
+            let items = await Self.fetchDirect()
+            done(Self.timeline(items))
+        }
+        #else
+        completion(Self.timeline(load()))
+        #endif
+    }
+
+    static func timeline(_ items: [HeadlineItem]) -> Timeline<HeadlinesEntry> {
         // Rotate through the top stories every 20 minutes; the app reloads timelines after each refresh.
-        let items = load()
         let entries = (0..<max(1, min(4, items.count))).map { i in
             HeadlinesEntry(date: Date().addingTimeInterval(Double(i) * 1200), items: Array(items.dropFirst(i)) + Array(items.prefix(i)))
         }
-        completion(Timeline(entries: entries, policy: .after(Date().addingTimeInterval(3600))))
+        return Timeline(entries: entries, policy: .after(Date().addingTimeInterval(3600)))
     }
 }
 
@@ -88,4 +131,10 @@ struct HeadlinesWidget: Widget {
 @main
 struct LumenWidgetBundle: WidgetBundle {
     var body: some Widget { HeadlinesWidget() }
+}
+
+private struct WidgetCatalogue: Decodable {
+    struct Pub: Decodable { let id: String; let name: String }
+    let publishers: [Pub]
+    let feeds: [FeedSource]
 }

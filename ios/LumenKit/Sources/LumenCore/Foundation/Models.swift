@@ -179,7 +179,7 @@ public enum SummaryMode: String, Codable, CaseIterable, Sendable {
 }
 
 public enum ClaimKind: String, Codable, Sendable {
-    case confirmed, allegation, developing, opinion, prediction, analysis, unverified
+    case confirmed, official, allegation, developing, opinion, prediction, estimate, analysis, disputed, unverified
 }
 
 public enum SummaryEngine: String, Codable, Sendable {

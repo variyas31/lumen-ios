@@ -23,6 +23,12 @@ actor LocalStore {
         var prefs = FeedPreferences()
         var onboarded = false
         var userFeeds: [FeedSource] = []
+        var aiMode: AIMode = .automatic
+        var dna = NewsDNA(name: "My News")
+        var seen: [String: SeenVersion] = [:]           // What Changed?
+        var lastSessionAt: Date?
+        var myWorld = MyWorldLayout()
+        var assistantAudit: [ActionAuditEntry] = []
     }
     struct Bookmark: Codable, Sendable, Hashable, Identifiable {
         var id: String { storyID }
