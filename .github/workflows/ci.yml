@@ -4,6 +4,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"     # Mondays: catches feeds that died during the week
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -51,6 +53,7 @@ jobs:
         working-directory: ios
         run: xcodegen generate
       - name: Build app and widgets (simulator)
+        id: build
         working-directory: ios
         run: |
           set -o pipefail
@@ -62,16 +65,16 @@ jobs:
         if: failure()
         run: grep -E "error:" build.log | sort -u | head -80 || true
       - name: UI + screenshot tests on iPhone 17
-        if: hashFiles('ios/UITests/**') != ''
+        if: steps.build.outcome == 'success'
         working-directory: ios
         run: |
           set -o pipefail
-          UDID=$(../scripts/ci_pick_sim.sh "iPhone 17" "iPhone 17 Pro" "iPhone 16")
+          UDID=$(../scripts/ci_pick_sim.sh "iPhone 17" "iPhone 17 Pro" "iPhone 18 Pro")
           xcodebuild test-without-building -project Lumen.xcodeproj -scheme Lumen -configuration DebugFree \
             -destination "id=$UDID" -derivedDataPath ../DerivedData -resultBundlePath ../results/iphone17.xcresult $XCB_FLAGS \
             2>&1 | tee ../uitest-iphone17.log | grep -E "Test (Case|Suite).*(passed|failed)|error:|\*\* TEST" 
       - name: UI + screenshot tests on iPhone Duo
-        if: always() && hashFiles('ios/UITests/**') != ''
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ios
         run: |
           set -o pipefail
@@ -99,3 +102,19 @@ jobs:
             uitest-*.log
             screenshots/
           if-no-files-found: ignore
+
+  feeds:
+    name: Feed check (live URLs and photos)
+    # Informational: reports dead or photo-less feeds without failing the build. The app pauses dead
+    # feeds on its own; this tells us which catalogue entries to fix.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check_feeds.py --json feed-check.json --markdown feed-check.md
+      - run: cat feed-check.md >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: feed-check, path: "feed-check.*" }

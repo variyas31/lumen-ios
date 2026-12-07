@@ -96,7 +96,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(LUMEN_BUNDLE_PREFIX).lumen.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Lumen
-        SWIFT_STRICT_CONCURRENCY: minimal     # XCTest UI APIs are main-actor; tests run on the main thread
+        SWIFT_VERSION: "5.0"                  # XCUITest APIs aren't Sendable-annotated; tests run on the main thread
+        SWIFT_STRICT_CONCURRENCY: minimal
 schemes:
   Lumen:
     build: { targets: { Lumen: all, LumenUITests: [test] } }

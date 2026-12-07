@@ -3,6 +3,7 @@ import XCTest
 /// Captures every main screen in light, dark and very large text, on whatever simulator runs it.
 /// CI uploads them as an artifact so layout breaks can be seen without a phone.
 /// Names: <variant>-<nn>-<screen>.png
+@MainActor
 final class ScreenshotTests: XCTestCase {
     struct Variant { let name: String; let args: [String] }
     let variants: [Variant] = [

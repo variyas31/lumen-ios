@@ -59,7 +59,11 @@ actor ImageLoader {
 
     func load(_ url: URL, maxPixel: CGFloat) async -> UIImage? {
         let key = url as NSURL
-        if let hit = memory.object(forKey: key) { return hit }
+        // A cached copy is reused only if it's big enough for this request (a prefetched phone-width
+        // photo must not be stretched across an unfolded iPhone Duo).
+        if let hit = memory.object(forKey: key), max(hit.size.width, hit.size.height) * hit.scale >= min(maxPixel, 2_400) * 0.8 { return hit }
+        let perf = Perf.begin("image")
+        defer { Perf.end(perf) }
         // Image URLs come from feeds: https only, never local files or other schemes.
         guard let safe = LinkSafety.upgraded(url), let host = safe.host else { return nil }
         if let until = failedHosts[host], until > Date() { return nil }

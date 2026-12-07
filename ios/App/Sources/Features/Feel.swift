@@ -9,25 +9,32 @@ import LumenDesign
 enum Haptics {
     @MainActor static var enabled = true
 
-    @MainActor static func tap() { play(.light) }
-    @MainActor static func soft() { play(.soft) }
-    @MainActor static func firm() { play(.rigid) }
-    @MainActor static func success() {
+    // Kept and prepared, so the first tap of a gesture has no Taptic Engine wake-up lag.
+    @MainActor private static let light = UIImpactFeedbackGenerator(style: .light)
+    @MainActor private static let softGen = UIImpactFeedbackGenerator(style: .soft)
+    @MainActor private static let rigid = UIImpactFeedbackGenerator(style: .rigid)
+    @MainActor private static let selectionGen = UISelectionFeedbackGenerator()
+    @MainActor private static let notify = UINotificationFeedbackGenerator()
+
+    /// Call when a gesture starts: the feedback that follows lands on the frame it should.
+    @MainActor static func prepare() {
         guard enabled else { return }
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        rigid.prepare(); softGen.prepare(); notify.prepare()
     }
-    @MainActor static func warning() {
-        guard enabled else { return }
-        UINotificationFeedbackGenerator().notificationOccurred(.warning)
-    }
-    @MainActor static func selection() {
-        guard enabled else { return }
-        UISelectionFeedbackGenerator().selectionChanged()
-    }
-    @MainActor private static func play(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
-        guard enabled else { return }
-        UIImpactFeedbackGenerator(style: style).impactOccurred()
-    }
+
+    /// Meaning, not noise:
+    /// - tick: a new story settles on screen (very light)
+    /// - threshold: a swipe crosses its trigger point, or backs out of it
+    /// - tap / soft / firm: buttons, gentle actions, committed swipes
+    /// - success: something was kept (save, follow); warning: can't go further
+    @MainActor static func tick() { guard enabled else { return }; softGen.impactOccurred(intensity: 0.45) }
+    @MainActor static func threshold() { guard enabled else { return }; rigid.impactOccurred(intensity: 0.6) }
+    @MainActor static func tap() { guard enabled else { return }; light.impactOccurred() }
+    @MainActor static func soft() { guard enabled else { return }; softGen.impactOccurred() }
+    @MainActor static func firm() { guard enabled else { return }; rigid.impactOccurred() }
+    @MainActor static func success() { guard enabled else { return }; notify.notificationOccurred(.success) }
+    @MainActor static func warning() { guard enabled else { return }; notify.notificationOccurred(.warning) }
+    @MainActor static func selection() { guard enabled else { return }; selectionGen.selectionChanged() }
 }
 
 // MARK: - Opening links: in-app Safari (Reader available) or the Safari app

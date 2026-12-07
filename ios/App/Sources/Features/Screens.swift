@@ -42,6 +42,7 @@ struct OnboardingView: View {
     @State private var countries: Set<String> = [Locale.current.region?.identifier ?? "US"]
     @State private var name = ""
     @State private var city = ""
+    @State private var addPopular = true
     let markets = ["US", "GB", "AU", "IN", "CA", "NZ", "SG", "DE", "FR", "IE", "ZA", "AE"]
 
     var body: some View {
@@ -172,6 +173,17 @@ struct OnboardingView: View {
                     }
                 }
                 .lumenCard(radius: Tokens.Radius.md)
+                Toggle(isOn: $addPopular) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Add popular outlets for these countries").textStyle(Tokens.Typography.body).foregroundStyle(Theme.ink)
+                        Text("Shows their photos and summaries. You can remove any in Settings > News sources.")
+                            .textStyle(Tokens.Typography.meta).foregroundStyle(Theme.inkSecondary)
+                    }
+                }
+                .tint(Theme.accent)
+                .padding(Tokens.Space.lg)
+                .lumenCard(radius: Tokens.Radius.md)
+                .accessibilityIdentifier("addPopularToggle")
             }
             .padding(.horizontal, Tokens.Space.xl)
             .padding(.vertical, Tokens.Space.lg)
@@ -203,6 +215,8 @@ struct OnboardingView: View {
         model.library.settings.city = city.trimmingCharacters(in: .whitespaces)
         let ordered = ([Locale.current.region?.identifier].compactMap { $0 }.filter(countries.contains)) + countries.sorted().filter { $0 != Locale.current.region?.identifier }
         model.completeOnboarding(topics: topics, countries: ordered)
+        // One tap: the big outlets for your countries, so real photos and summaries show from minute one.
+        if addPopular { model.addOutlets(model.presetOutlets(countries: ordered, topics: topics)) }
     }
 }
 
@@ -356,7 +370,16 @@ struct StoryList: View {
             .swipeActions(edge: .leading) { Button { Haptics.success(); model.toggleBookmark(r.story) } label: { Label("Save", systemImage: "bookmark") }.tint(Theme.accent) }
             .swipeActions(edge: .trailing) { Button { Haptics.tap(); model.addToReadLater(r.story) } label: { Label("Later", systemImage: "clock") }.tint(.orange) }
         }
-        .overlay { if items.isEmpty { ContentUnavailableView("No stories yet", systemImage: "tray") } }
+        .overlay { if items.isEmpty {
+            ContentUnavailableView {
+                Label("No stories yet", systemImage: "tray")
+            } description: {
+                Text("Stories appear here as outlets report them.")
+            } actions: {
+                Button("Check now") { Task { await model.refresh(userInitiated: true) } }
+            }
+        } }
+        .refreshable { await model.refresh(userInitiated: true) }
         .scrollContentBackground(.hidden)
         .background(Theme.canvas)
         .navigationTitle(title)
@@ -595,7 +618,7 @@ struct SavedView: View {
         }
         .overlay { if model.library.bookmarks.isEmpty && model.library.readLater.isEmpty {
             ContentUnavailableView("Nothing saved yet", systemImage: "bookmark",
-                                   description: Text("Tap the bookmark on any story, or press and hold a story for more options."))
+                                   description: Text("Double-tap any story to save it. Saved stories stay here, even offline."))
         } }
         .scrollContentBackground(.hidden)
         .background(Theme.canvas)

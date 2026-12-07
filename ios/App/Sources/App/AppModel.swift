@@ -24,6 +24,8 @@ final class AppModel {
     /// Opens after repeated model failures so a broken model can't drain the battery.
     private(set) var modelBreaker = CircuitBreaker(failureThreshold: 3, cooldown: 600)
     private(set) var feedHealth: [String: SourceHealth] = [:]
+    /// Stories that arrived in the latest refresh while older ones were already on screen.
+    private(set) var newStoryIDs: Set<String> = []
     var library = LocalStore.Library()
     @ObservationIgnored private var libraryGeneration = 0
     @ObservationIgnored private var inFlightSummaries: [String: Task<StorySummary, Never>] = [:]
@@ -149,12 +151,53 @@ final class AppModel {
         return catalogue.filter { $0.licence == .userAddOnly && !added.contains($0.url) }
     }
 
-    func addSuggested(_ feed: FeedSource) {
+    /// Adds many outlets at once (onboarding preset, "Add all") with one save and one refresh.
+    func addOutlets(_ feeds: [FeedSource]) {
+        let existing = Set(library.userFeeds.map(\.url))
+        var added = 0
+        for feed in feeds where !existing.contains(feed.url) {
+            library.userFeeds.append(Self.asUserFeed(feed))
+            added += 1
+        }
+        guard added > 0 else { return }
+        saveLibrary()
+        Task { await refresh(userInitiated: true) }
+    }
+
+    /// Popular outlets for the chosen countries, plus a few international ones, for one-tap setup.
+    func presetOutlets(countries: [String], topics: Set<Topic>, limitPerCountry: Int = 6) -> [FeedSource] {
+        let pool = suggestedOutlets
+        var picked: [FeedSource] = []
+        var seenPublishers = Set<String>()
+        func take(_ candidates: [FeedSource], max n: Int) {
+            var count = 0
+            // General news first, then the user's topics, one feed per outlet.
+            let ordered = candidates.sorted { a, b in
+                let ra = a.topicHint == nil ? 0 : (topics.contains(a.topicHint!) ? 1 : 2)
+                let rb = b.topicHint == nil ? 0 : (topics.contains(b.topicHint!) ? 1 : 2)
+                return ra < rb
+            }
+            for f in ordered where count < n && !seenPublishers.contains(f.publisherID) {
+                if let t = f.topicHint, !topics.contains(t), t != .world { continue }
+                picked.append(f); seenPublishers.insert(f.publisherID); count += 1
+            }
+        }
+        for c in countries.prefix(3) { take(pool.filter { $0.countryCode == c }, max: limitPerCountry) }
+        let international = ["aljazeera", "france24", "euronews", "bbc", "guardian"]
+        take(pool.filter { f in international.contains { f.publisherID.hasPrefix($0) } }, max: 2)
+        return picked
+    }
+
+    private static func asUserFeed(_ feed: FeedSource) -> FeedSource {
         var f = feed
         f.id = "user-" + feed.id
         f.origin = .userAdded
         f.permissions = .userAdded
-        library.userFeeds.append(f)
+        return f
+    }
+
+    func addSuggested(_ feed: FeedSource) {
+        library.userFeeds.append(Self.asUserFeed(feed))
         saveLibrary()
         Task { await refresh(userInitiated: true) }
     }
@@ -226,6 +269,8 @@ final class AppModel {
 
         let now = Date()
         let feeds = activeFeeds
+        let perf = Perf.begin("refresh")
+        defer { Perf.end(perf) }
         let results = TestMode.isOn
             ? TestMode.fetch(feeds, now: now)
             : await fetcher.fetchAll(feeds, userInitiated: userInitiated, background: background,
@@ -260,6 +305,8 @@ final class AppModel {
             let newArticles = fresh.filter { articles[$0.id] == nil }
             let cutoff = now.addingTimeInterval(-72 * 3600)
             let updated = await Task.detached(priority: .userInitiated) { () -> StoryClusterer in
+                let p = Perf.begin("cluster")
+                defer { Perf.end(p) }
                 var c = base
                 c.add(newArticles)
                 c.prune(olderThan: cutoff)
@@ -267,7 +314,9 @@ final class AppModel {
             }.value
             for a in newArticles { articles[a.id] = a }
             clusterer = updated
+            let before = Set(stories.map(\.id))
             stories = updated.stories
+            if !before.isEmpty { newStoryIDs.formUnion(Set(stories.map(\.id)).subtracting(before)) }
             let live = Set(stories.flatMap(\.articleIDs))
             articles = articles.filter { live.contains($0.key) }
         }
@@ -313,6 +362,57 @@ final class AppModel {
         return ranked.filter { r in
             let text = (r.story.representativeTitle + " " + articles(of: r.story).map { $0.title + " " + ($0.excerpt ?? "") }.joined(separator: " ")).lowercased()
             return words.allSatisfy { text.contains($0) }
+        }
+    }
+
+    func acknowledgeNewStories() { newStoryIDs = [] }
+
+    // MARK: Summary quality check (Settings > Troubleshooting)
+
+    struct SummaryCheckRow: Sendable, Identifiable {
+        var id: String { storyID }
+        let storyID: String, headline: String, engine: SummaryEngine, words: Int
+        let passed: Bool, issues: [String], seconds: Double, outlets: Int, body: String
+    }
+
+    /// Writes fresh summaries for the top stories on this iPhone and grades them: did the model write
+    /// it, did every number, name and quote trace back to a source, did it stay in length, how long it
+    /// took. Used to tune the prompt against real articles without sending anything anywhere.
+    func checkSummaries(limit: Int = 50, mode: SummaryMode = .standard, progress: @MainActor (Int, Int) -> Void) async -> [SummaryCheckRow] {
+        let targets = Array(ranked.prefix(limit).map(\.story))
+        var rows: [SummaryCheckRow] = []
+        for (i, story) in targets.enumerated() {
+            if Task.isCancelled { break }
+            progress(i, targets.count)
+            let key = "check|\(story.id)|\(mode.rawValue)|\(summaryLanguage)"
+            let started = Date()
+            let s = await makeSummary(for: story, mode: mode, language: summaryLanguage, key: key)
+            summaries[key] = nil
+            rows.append(SummaryCheckRow(storyID: story.id, headline: s.headline, engine: s.engine, words: s.wordCount,
+                                        passed: s.factCheck.passed, issues: s.factCheck.issues.map { "\($0)" },
+                                        seconds: Date().timeIntervalSince(started), outlets: story.publisherCount, body: s.body))
+        }
+        progress(targets.count, targets.count)
+        return rows
+    }
+
+    /// Warms the next few cards: summaries (coalesced, so a card that appears mid-way just awaits the
+    /// same work) and photos at card size. Bounded so a fast flick through 30 cards doesn't queue 30
+    /// model calls: only the next 2 summaries and 3 photos, at low priority.
+    @ObservationIgnored private var prefetchTask: Task<Void, Never>?
+    func prefetch(after id: String?, in items: [RankedStory]) {
+        let start = id.flatMap { id in items.firstIndex { $0.story.id == id } }.map { $0 + 1 } ?? 0
+        let next = Array(items.dropFirst(start).prefix(3).map(\.story))
+        guard !next.isEmpty, recovery < .safeMode else { return }
+        prefetchTask?.cancel()
+        let mode = cardSummaryMode
+        let photos = showPhotos ? next.compactMap { s in articles(of: s).first { $0.imageURL != nil }?.imageURL } : []
+        prefetchTask = Task(priority: .utility) { [weak self] in
+            for url in photos { if Task.isCancelled { return }; _ = await ImageLoader.shared.load(url, maxPixel: 1_300) }
+            for s in next.prefix(2) {
+                if Task.isCancelled { return }
+                _ = await self?.summary(for: s, mode: mode)
+            }
         }
     }
 
@@ -421,6 +521,8 @@ final class AppModel {
     }
 
     private func makeSummary(for story: Story, mode: SummaryMode, language: String, key: String) async -> StorySummary {
+        let perf = Perf.begin("summary")
+        defer { Perf.end(perf) }
         let arts = articles(of: story)
         let feedsByID = Dictionary(activeFeeds.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         // Only articles whose source permits AI processing may be summarised.

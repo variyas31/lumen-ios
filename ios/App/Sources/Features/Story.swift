@@ -22,6 +22,8 @@ struct StoryCard: View {
     @State private var showReasons = false
     @State private var link: URL?
     @State private var swipeX: CGFloat = 0
+    /// Distance at which a sideways swipe commits.
+    private let swipeThreshold: CGFloat = 110
 
     var story: Story { item.story }
     var topic: Topic? { story.topics.first }
@@ -88,18 +90,36 @@ struct StoryCard: View {
         // Double-tap: save (bookmark).
         .onTapGesture(count: 2) { save() }
         // Sideways swipes, TikTok x Tinder style: right = show less like this, left = read the original article.
-        .simultaneousGesture(DragGesture(minimumDistance: 24).onChanged { v in
-            guard abs(v.translation.width) > abs(v.translation.height) * 1.4 else { return }
-            let before = abs(swipeX) > 90
+        // The card follows the finger the whole way and can be stopped or reversed mid-swipe; it commits
+        // on distance (a third of the card) or on a flick, and springs back otherwise.
+        .simultaneousGesture(DragGesture(minimumDistance: 20).onChanged { v in
+            guard abs(v.translation.width) > abs(v.translation.height) * 1.4 || swipeX != 0 else { return }
+            if swipeX == 0 { Haptics.prepare() }
+            let before = abs(swipeX) > swipeThreshold
             swipeX = v.translation.width
-            if (abs(swipeX) > 90) != before { Haptics.soft() }
+            if (abs(swipeX) > swipeThreshold) != before { Haptics.threshold() }
         }.onEnded { v in
             let w = v.translation.width
-            if abs(w) > 90 && abs(w) > abs(v.translation.height) * 1.4 {
-                if w > 0 { Haptics.firm(); onLessLikeThis() }
-                else if let a = lead { Haptics.tap(); link = a.url }
+            let flick = abs(v.predictedEndTranslation.width) > 320 && abs(v.predictedEndTranslation.width) > abs(w) * 1.5
+            let horizontal = abs(w) > abs(v.translation.height) * 1.2
+            guard horizontal, abs(w) > swipeThreshold || flick, w.sign == v.predictedEndTranslation.width.sign else {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { swipeX = 0 }
+                return
             }
-            withAnimation(.spring(duration: 0.3)) { swipeX = 0 }
+            if w > 0 {
+                // Fly off to the right, then the pager moves on and offers Undo.
+                Haptics.firm()
+                withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.28, dampingFraction: 0.9)) { swipeX = 700 }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(reduceMotion ? 120 : 200))
+                    onLessLikeThis()
+                    swipeX = 0
+                }
+            } else {
+                Haptics.tap()
+                if let a = lead { link = a.url }
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { swipeX = 0 }
+            }
         })
         // Pinch: spread for a longer summary, pinch for a shorter one.
         .simultaneousGesture(MagnifyGesture().onEnded { v in

@@ -2,6 +2,7 @@ import XCTest
 
 /// End-to-end checks of the core loop on a simulator, against fixture news (no network):
 /// swipe the feed, open a story, save it, teach "less like this", change settings, onboard.
+@MainActor
 final class LumenUITests: XCTestCase {
     var app: XCUIApplication!
 

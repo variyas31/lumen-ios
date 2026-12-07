@@ -160,11 +160,7 @@ struct StoryPager: View {
     var body: some View {
         if items.isEmpty {
             ScrollView {
-                EmptyStateView(symbol: model.phase == .offline ? "wifi.slash" : "tray",
-                               title: model.phase == .refreshing ? "Getting today's news" : "Nothing here yet",
-                               message: model.phase == .offline ? "You're offline. Your saved stories are still here." : lens.explainer + " Pull down to refresh.",
-                               loading: model.phase == .refreshing || model.phase == .launching)
-                    .frame(minHeight: 420)
+                emptyState.frame(minHeight: 420)
             }
             .refreshable { await model.refresh(userInitiated: true) }
         } else {
@@ -203,8 +199,12 @@ struct StoryPager: View {
             .scrollIndicators(.hidden)
             .scrollPosition(id: $current)
             .refreshable { await model.refresh(userInitiated: true) }
-            .onChange(of: current) { old, _ in
-                Haptics.selection()
+            .task(id: items.first?.story.id) { model.prefetch(after: nil, in: items) }
+            .overlay(alignment: .top) { newStoriesPill }
+            .onChange(of: current) { old, new in
+                Haptics.tick()
+                // Summaries and photos for the next cards are ready before the swipe gets there.
+                model.prefetch(after: new ?? items.first?.story.id, in: items)
                 // Learns quietly from how long you stayed on the story you just left.
                 if let old, let s = items.first(where: { $0.story.id == old })?.story {
                     let dwell = Date().timeIntervalSince(enteredAt)
@@ -231,6 +231,53 @@ struct StoryPager: View {
             .sheet(item: $reasonFor) { LessLikeThisSheet(story: $0) }
         }
     }
+
+    @ViewBuilder private var emptyState: some View {
+        let loading = model.phase == .refreshing || model.phase == .launching
+        let home = model.library.prefs.homeCountries
+        let preset = model.library.userFeeds.count < 3
+            ? model.presetOutlets(countries: home, topics: Set(model.library.prefs.followedTopics.compactMap(Topic.init(rawValue:))))
+            : []
+        if model.phase == .offline {
+            EmptyStateView(symbol: "wifi.slash", title: "You're offline",
+                           message: "New stories will load when you're back online. Your saved stories are in Saved.",
+                           actionTitle: "Try again", action: { Task { await model.refresh(userInitiated: true) } })
+        } else if loading {
+            EmptyStateView(symbol: "tray", title: "Getting today's news",
+                           message: "Reading your outlets and grouping their reports. This takes a few seconds.", loading: true)
+        } else if !preset.isEmpty && lens == .forYou {
+            EmptyStateView(symbol: "newspaper", title: "Add a few outlets",
+                           message: "Add the main outlets for where you are and their stories, photos and summaries appear here.",
+                           actionTitle: "Add popular outlets", action: { model.addOutlets(preset) })
+        } else {
+            EmptyStateView(symbol: "tray", title: "Nothing here yet",
+                           message: lens.explainer,
+                           actionTitle: "Check for new stories", action: { Task { await model.refresh(userInitiated: true) } })
+        }
+    }
+
+    /// After a refresh finds new stories while you're reading, a pill offers them instead of
+    /// moving the feed under your thumb.
+    @ViewBuilder private var newStoriesPill: some View {
+        let fresh = items.prefix(while: { model.newStoryIDs.contains($0.story.id) }).count
+        let readingFurtherDown = (current ?? items.first?.story.id) != items.first?.story.id
+        if fresh > 0 && readingFurtherDown {
+            Button {
+                Haptics.tap()
+                withAnimation(Motion.spring(Tokens.Motion.snappy, reduceMotion: reduceMotion)) { current = items.first?.story.id }
+                model.acknowledgeNewStories()
+            } label: {
+                Label("\(fresh) new \(fresh == 1 ? "story" : "stories")", systemImage: "arrow.up")
+                    .textStyle(Tokens.Typography.label)
+                    .padding(.horizontal, Tokens.Space.lg).padding(.vertical, Tokens.Space.sm)
+                    .background(.regularMaterial, in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, Tokens.Space.sm)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .accessibilityIdentifier("newStoriesPill")
+        }
+    }
 }
 
 /// The last page of every feed: a clear end, not an endless scroll.
@@ -253,9 +300,12 @@ struct AllCaughtUp: View {
     }
 }
 
+/// Every empty, offline and error screen: what happened in one human sentence, and one thing to do.
 struct EmptyStateView: View {
     let symbol: String, title: String, message: String
     var loading = false
+    var actionTitle: String? = nil
+    var action: (() -> Void)? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.md) {
             if loading {
@@ -266,11 +316,17 @@ struct EmptyStateView: View {
             }
             Text(title).textStyle(Tokens.Typography.headline).foregroundStyle(Theme.ink)
             Text(message).textStyle(Tokens.Typography.body).foregroundStyle(Theme.inkSecondary)
+            if let actionTitle, let action, !loading {
+                Button(actionTitle) { Haptics.tap(); action() }
+                    .buttonStyle(InkButtonStyle())
+                    .padding(.top, Tokens.Space.sm)
+                    .accessibilityIdentifier("emptyStateAction")
+            }
         }
         .frame(maxWidth: 360, alignment: .leading)
         .padding(Tokens.Space.xxl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 }
 

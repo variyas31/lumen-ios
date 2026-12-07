@@ -53,6 +53,9 @@ struct DiagnosticsView: View {
 
     var body: some View {
         List {
+            Section {
+                NavigationLink("Check summary quality") { SummaryCheckView() }
+            } footer: { Text("Writes fresh summaries of today's top stories on this iPhone and checks each one against its sources.") }
             Section("Status") {
                 LabeledContent("Status", value: recoveryText)
                 if model.recovery > .normal {
@@ -158,4 +161,74 @@ struct FeedProblem: Identifiable {
     let feed: FeedSource
     let health: SourceHealth
     var id: String { feed.id }
+}
+
+
+/// Grades on-device summaries against their sources, on this iPhone, with today's real news.
+struct SummaryCheckView: View {
+    @Environment(AppModel.self) private var model
+    @State private var rows: [AppModel.SummaryCheckRow] = []
+    @State private var running = false
+    @State private var done = 0, total = 0
+    @State private var limit = 20
+    @State private var csv: URL?
+
+    var body: some View {
+        List {
+            Section {
+                Stepper("Stories: \(limit)", value: $limit, in: 5...50, step: 5).disabled(running)
+                Button(running ? "Checking \(done) of \(total)…" : "Run check") { run() }.disabled(running || model.ranked.isEmpty)
+            } footer: {
+                Text("Each summary is graded: written by Apple Intelligence or not, every number, name and quote found in a source, and within the length limit. Nothing leaves your iPhone.")
+            }
+            if !rows.isEmpty {
+                let ai = rows.filter { $0.engine == .onDeviceModel || $0.engine == .privateCloudCompute }.count
+                let passed = rows.filter(\.passed).count
+                let words = rows.map(\.words).sorted()
+                Section("Results") {
+                    LabeledContent("Written by Apple Intelligence", value: "\(ai) of \(rows.count)")
+                    LabeledContent("Every fact traced to a source", value: "\(passed) of \(rows.count)")
+                    LabeledContent("Typical length", value: "\(words[words.count / 2]) words")
+                    LabeledContent("Average time", value: String(format: "%.1f s", rows.map(\.seconds).reduce(0, +) / Double(rows.count)))
+                    if let csv { ShareLink("Share results (CSV)", item: csv) }
+                }
+                Section("Stories") {
+                    ForEach(rows) { r in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Image(systemName: r.passed ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                                    .foregroundStyle(r.passed ? Theme.accent : Theme.breaking)
+                                Text(r.headline).font(.subheadline.weight(.semibold)).lineLimit(2)
+                            }
+                            Text(r.body).font(.footnote).foregroundStyle(Theme.inkSecondary)
+                            Text("\(r.engine.rawValue) · \(r.words) words · \(r.outlets) outlets · \(String(format: "%.1f", r.seconds)) s")
+                                .font(.caption2).foregroundStyle(Theme.inkTertiary)
+                            ForEach(r.issues, id: \.self) { Text($0).font(.caption2).foregroundStyle(Theme.breaking) }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Summary quality")
+    }
+
+    private func run() {
+        running = true; rows = []; csv = nil
+        Task {
+            let result = await model.checkSummaries(limit: limit) { d, t in done = d; total = t }
+            rows = result
+            csv = Self.writeCSV(result)
+            running = false
+        }
+    }
+
+    static func writeCSV(_ rows: [AppModel.SummaryCheckRow]) -> URL? {
+        func q(_ s: String) -> String { "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }
+        let lines = ["story,engine,words,passed,issues,seconds,outlets,headline,summary"] + rows.map {
+            [$0.storyID, $0.engine.rawValue, "\($0.words)", "\($0.passed)", q($0.issues.joined(separator: "; ")),
+             String(format: "%.2f", $0.seconds), "\($0.outlets)", q($0.headline), q($0.body)].joined(separator: ",")
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("summary-check.csv")
+        return (try? lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)) != nil ? url : nil
+    }
 }

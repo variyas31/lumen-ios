@@ -469,11 +469,14 @@ struct SourcesSettings: View {
 
             if !model.suggestedOutlets.isEmpty {
                 Section {
-                    ForEach(model.suggestedOutlets) { f in
-                        HStack {
-                            Text(model.publisherName(f.publisherID))
-                            Spacer()
-                            Button("Add") { Haptics.success(); model.addSuggested(f) }.buttonStyle(.glass)
+                    NavigationLink { PopularOutletsView() } label: {
+                        LabeledContent("Popular outlets", value: "\(Set(model.suggestedOutlets.map(\.publisherID)).count) to add")
+                    }
+                    let home = model.library.prefs.homeCountries.first ?? "US"
+                    let preset = model.presetOutlets(countries: [home], topics: Set(model.library.prefs.followedTopics.compactMap(Topic.init(rawValue:))))
+                    if !preset.isEmpty {
+                        Button("Add the main outlets for \(Locale.current.localizedString(forRegionCode: home) ?? home)") {
+                            Haptics.success(); model.addOutlets(preset)
                         }
                     }
                 } header: { Text("Popular outlets") } footer: {
@@ -484,7 +487,12 @@ struct SourcesSettings: View {
             let mine = model.library.userFeeds
             if !mine.isEmpty {
                 Section("Added by you") {
-                    ForEach(mine) { f in Text(model.publisherName(f.publisherID)) }
+                    ForEach(mine) { f in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.publisherName(f.publisherID))
+                            if let t = f.topicHint { Text(t.displayName).font(.caption).foregroundStyle(Theme.inkSecondary) }
+                        }
+                    }
                         .onDelete { idx in for i in idx { model.removeUserFeed(mine[i]) } }
                 }
             }
@@ -509,6 +517,69 @@ struct SourcesSettings: View {
         .scrollContentBackground(.hidden)
         .background(Theme.canvas)
         .navigationTitle("News sources")
+    }
+}
+
+/// Every popular outlet, by country, with search. Each row is one feed (an outlet can have several:
+/// top stories, technology, business...).
+struct PopularOutletsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var query = ""
+
+    var body: some View {
+        let home = model.library.prefs.homeCountries
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let all = model.suggestedOutlets.filter { f in
+            q.isEmpty || label(f).lowercased().contains(q) || (f.countryCode.flatMap { Locale.current.localizedString(forRegionCode: $0) } ?? "").lowercased().contains(q)
+        }
+        let groups = Dictionary(grouping: all) { $0.countryCode ?? "ZZ" }
+        let order = groups.keys.sorted { a, b in
+            let ia = home.firstIndex(of: a) ?? Int.max, ib = home.firstIndex(of: b) ?? Int.max
+            if ia != ib { return ia < ib }
+            if groups[a]!.count != groups[b]!.count { return groups[a]!.count > groups[b]!.count }
+            return a < b
+        }
+        List {
+            if all.isEmpty {
+                ContentUnavailableView.search(text: query)
+            }
+            ForEach(order, id: \.self) { code in
+                let feeds = groups[code]!.sorted { label($0) < label($1) }
+                Section {
+                    ForEach(feeds) { f in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(model.publisherName(f.publisherID))
+                                Text(f.topicHint?.displayName ?? "Top stories").font(.caption).foregroundStyle(Theme.inkSecondary)
+                            }
+                            Spacer()
+                            Button("Add") { Haptics.success(); model.addSuggested(f) }
+                                .buttonStyle(.glass)
+                                .accessibilityLabel("Add \(label(f))")
+                        }
+                    }
+                } header: {
+                    HStack {
+                        Text("\(Flag.emoji(code)) \(Locale.current.localizedString(forRegionCode: code) ?? "International")")
+                        Spacer()
+                        if feeds.count > 1 {
+                            Button("Add all") { Haptics.success(); model.addOutlets(feeds) }
+                                .font(.footnote.weight(.semibold))
+                                .textCase(nil)
+                        }
+                    }
+                }
+            }
+        }
+        .searchable(text: $query, prompt: "Outlet, topic or country")
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas)
+        .navigationTitle("Popular outlets")
+        .animation(.snappy, value: model.suggestedOutlets.count)
+    }
+
+    private func label(_ f: FeedSource) -> String {
+        model.publisherName(f.publisherID) + " " + (f.topicHint?.displayName ?? "Top stories")
     }
 }
 
