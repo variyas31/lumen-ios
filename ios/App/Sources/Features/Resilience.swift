@@ -169,7 +169,8 @@ struct SummaryCheckView: View {
     @Environment(AppModel.self) private var model
     @State private var rows: [AppModel.SummaryCheckRow] = []
     @State private var running = false
-    @State private var done = 0, total = 0
+    @State private var done = 0
+    @State private var total = 0
     @State private var limit = 20
     @State private var csv: URL?
 
