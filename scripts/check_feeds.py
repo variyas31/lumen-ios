@@ -35,11 +35,16 @@ def check(feed):
     out = {"id": feed["id"], "publisher": feed["publisherID"], "url": feed["url"], "licence": feed.get("licence")}
     start = time.time()
     try:
-        req = urllib.request.Request(feed["url"], headers={"User-Agent": UA, "Accept": "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.8"})
+        req = urllib.request.Request(feed["url"], headers={"User-Agent": UA, "Accept-Encoding": "gzip, deflate", "Accept": "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.8"})
         with urllib.request.urlopen(req, timeout=20) as r:
             out["status"] = r.status
             out["final_url"] = r.geturl()
             data = r.read(6 << 20)
+            enc = (r.headers.get("Content-Encoding") or "").lower()
+        if enc == "gzip" or data[:2] == b"\x1f\x8b":
+            import gzip; data = gzip.decompress(data)
+        elif enc == "deflate":
+            import zlib; data = zlib.decompress(data)
     except urllib.error.HTTPError as e:
         out.update(status=e.code, ok=False, problem=f"HTTP {e.code}")
         return out

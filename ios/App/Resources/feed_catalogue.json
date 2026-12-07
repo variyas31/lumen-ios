@@ -1,6 +1,6 @@
 {
-  "version": 2,
-  "_note": "verified = may ship enabled; needsLegalReview = debug builds only; userAddOnly = never fetched unless the user adds it. Feed URLs were not reachable from the build sandbox: re-verify each before release. Publisher permissions pending: see docs/EXTERNAL_DEPENDENCIES.md.",
+  "version": 3,
+  "_note": "verified = may ship enabled; needsLegalReview = debug builds only; userAddOnly = never fetched unless the user adds it. URLs are checked live by CI (scripts/check_feeds.py, job 'Feed check'); 2026-12-07: 8 dead feeds removed, 6 replaced. Publisher permissions pending: see docs/EXTERNAL_DEPENDENCIES.md.",
   "publishers": [
     {
       "id": "us-federal-reserve",
@@ -189,13 +189,6 @@
       "isOfficialSource": false
     },
     {
-      "id": "cnn",
-      "name": "CNN",
-      "homepage": "https://www.cnn.com",
-      "countryCode": "US",
-      "isOfficialSource": false
-    },
-    {
       "id": "abcnews-us",
       "name": "ABC News (US)",
       "homepage": "https://abcnews.go.com",
@@ -262,13 +255,6 @@
       "id": "businessinsider",
       "name": "Business Insider",
       "homepage": "https://www.businessinsider.com",
-      "countryCode": "US",
-      "isOfficialSource": false
-    },
-    {
-      "id": "espn",
-      "name": "ESPN",
-      "homepage": "https://www.espn.com",
       "countryCode": "US",
       "isOfficialSource": false
     },
@@ -441,13 +427,6 @@
       "isOfficialSource": false
     },
     {
-      "id": "moneycontrol",
-      "name": "Moneycontrol",
-      "homepage": "https://www.moneycontrol.com",
-      "countryCode": "IN",
-      "isOfficialSource": false
-    },
-    {
       "id": "bsindia",
       "name": "Business Standard",
       "homepage": "https://www.business-standard.com",
@@ -483,23 +462,9 @@
       "isOfficialSource": false
     },
     {
-      "id": "newscomau",
-      "name": "news.com.au",
-      "homepage": "https://www.news.com.au",
-      "countryCode": "AU",
-      "isOfficialSource": false
-    },
-    {
       "id": "sbs",
       "name": "SBS News",
       "homepage": "https://www.sbs.com.au/news",
-      "countryCode": "AU",
-      "isOfficialSource": false
-    },
-    {
-      "id": "9news",
-      "name": "9News",
-      "homepage": "https://www.9news.com.au",
       "countryCode": "AU",
       "isOfficialSource": false
     },
@@ -514,13 +479,6 @@
       "id": "globalnews",
       "name": "Global News",
       "homepage": "https://globalnews.ca",
-      "countryCode": "CA",
-      "isOfficialSource": false
-    },
-    {
-      "id": "nationalpost",
-      "name": "National Post",
-      "homepage": "https://nationalpost.com",
       "countryCode": "CA",
       "isOfficialSource": false
     },
@@ -606,13 +564,6 @@
       "name": "The Times of Israel",
       "homepage": "https://www.timesofisrael.com",
       "countryCode": "IL",
-      "isOfficialSource": false
-    },
-    {
-      "id": "news24",
-      "name": "News24",
-      "homepage": "https://www.news24.com",
-      "countryCode": "ZA",
       "isOfficialSource": false
     },
     {
@@ -883,7 +834,7 @@
     {
       "id": "euronews-all",
       "publisherID": "euronews",
-      "url": "https://www.euronews.com/rss",
+      "url": "https://www.euronews.com/rss?format=mrss",
       "kind": "rss",
       "languageCode": "en",
       "countryCode": "FR",
@@ -1630,9 +1581,9 @@
       "topicHint": "science"
     },
     {
-      "id": "nyt-sports",
+      "id": "nyt-health",
       "publisherID": "nyt",
-      "url": "https://rss.nytimes.com/services/xml/rss/nyt/Sports.xml",
+      "url": "https://rss.nytimes.com/services/xml/rss/nyt/Health.xml",
       "kind": "rss",
       "languageCode": "en",
       "countryCode": "US",
@@ -1646,7 +1597,7 @@
       },
       "origin": "catalogue",
       "attribution": "The New York Times",
-      "topicHint": "sport"
+      "topicHint": "health"
     },
     {
       "id": "wapo-world",
@@ -1685,43 +1636,6 @@
       "origin": "catalogue",
       "attribution": "The Washington Post",
       "topicHint": "politics"
-    },
-    {
-      "id": "cnn-top",
-      "publisherID": "cnn",
-      "url": "https://rss.cnn.com/rss/edition.rss",
-      "kind": "rss",
-      "languageCode": "en",
-      "countryCode": "US",
-      "licence": "userAddOnly",
-      "permissions": {
-        "displayHeadline": true,
-        "displayExcerpt": false,
-        "aiProcessing": false,
-        "displayImages": false,
-        "offlineCaching": false
-      },
-      "origin": "catalogue",
-      "attribution": "CNN"
-    },
-    {
-      "id": "cnn-world",
-      "publisherID": "cnn",
-      "url": "https://rss.cnn.com/rss/edition_world.rss",
-      "kind": "rss",
-      "languageCode": "en",
-      "countryCode": "US",
-      "licence": "userAddOnly",
-      "permissions": {
-        "displayHeadline": true,
-        "displayExcerpt": false,
-        "aiProcessing": false,
-        "displayImages": false,
-        "offlineCaching": false
-      },
-      "origin": "catalogue",
-      "attribution": "CNN",
-      "topicHint": "world"
     },
     {
       "id": "abcnews-us-top",
@@ -1927,25 +1841,6 @@
       "origin": "catalogue",
       "attribution": "Business Insider",
       "topicHint": "business"
-    },
-    {
-      "id": "espn-news",
-      "publisherID": "espn",
-      "url": "https://www.espn.com/espn/rss/news",
-      "kind": "rss",
-      "languageCode": "en",
-      "countryCode": "US",
-      "licence": "userAddOnly",
-      "permissions": {
-        "displayHeadline": true,
-        "displayExcerpt": false,
-        "aiProcessing": false,
-        "displayImages": false,
-        "offlineCaching": false
-      },
-      "origin": "catalogue",
-      "attribution": "ESPN",
-      "topicHint": "sport"
     },
     {
       "id": "variety-all",
@@ -2362,7 +2257,7 @@
     {
       "id": "economictimes-top",
       "publisherID": "economictimes",
-      "url": "https://economictimes.indiatimes.com/rssfeedstopstories.cms",
+      "url": "https://economictimes.indiatimes.com/news/rssfeeds/1715249553.cms",
       "kind": "rss",
       "languageCode": "en",
       "countryCode": "IN",
@@ -2398,25 +2293,6 @@
       "topicHint": "business"
     },
     {
-      "id": "moneycontrol-latest",
-      "publisherID": "moneycontrol",
-      "url": "https://www.moneycontrol.com/rss/latestnews.xml",
-      "kind": "rss",
-      "languageCode": "en",
-      "countryCode": "IN",
-      "licence": "userAddOnly",
-      "permissions": {
-        "displayHeadline": true,
-        "displayExcerpt": false,
-        "aiProcessing": false,
-        "displayImages": false,
-        "offlineCaching": false
-      },
-      "origin": "catalogue",
-      "attribution": "Moneycontrol",
-      "topicHint": "business"
-    },
-    {
       "id": "bsindia-top",
       "publisherID": "bsindia",
       "url": "https://www.business-standard.com/rss/home_page_top_stories.rss",
@@ -2438,7 +2314,7 @@
     {
       "id": "theprint-all",
       "publisherID": "theprint",
-      "url": "https://theprint.in/feed/",
+      "url": "https://theprint.in/category/india/feed/",
       "kind": "rss",
       "languageCode": "en",
       "countryCode": "IN",
@@ -2509,27 +2385,9 @@
       "attribution": "The Age"
     },
     {
-      "id": "newscomau-national",
-      "publisherID": "newscomau",
-      "url": "https://www.news.com.au/content-feeds/latest-news-national/",
-      "kind": "rss",
-      "languageCode": "en",
-      "countryCode": "AU",
-      "licence": "userAddOnly",
-      "permissions": {
-        "displayHeadline": true,
-        "displayExcerpt": false,
-        "aiProcessing": false,
-        "displayImages": false,
-        "offlineCaching": false
-      },
-      "origin": "catalogue",
-      "attribution": "news.com.au"
-    },
-    {
       "id": "sbs-all",
       "publisherID": "sbs",
-      "url": "https://www.sbs.com.au/news/feed",
+      "url": "https://www.sbs.com.au/news/topic/latest/feed",
       "kind": "rss",
       "languageCode": "en",
       "countryCode": "AU",
@@ -2545,27 +2403,9 @@
       "attribution": "SBS News"
     },
     {
-      "id": "9news-all",
-      "publisherID": "9news",
-      "url": "https://www.9news.com.au/rss",
-      "kind": "rss",
-      "languageCode": "en",
-      "countryCode": "AU",
-      "licence": "userAddOnly",
-      "permissions": {
-        "displayHeadline": true,
-        "displayExcerpt": false,
-        "aiProcessing": false,
-        "displayImages": false,
-        "offlineCaching": false
-      },
-      "origin": "catalogue",
-      "attribution": "9News"
-    },
-    {
       "id": "ctv-top",
       "publisherID": "ctv",
-      "url": "https://www.ctvnews.ca/rss/ctvnews-ca-top-stories-public-rss-1.822009",
+      "url": "https://www.ctvnews.ca/arc/outboundfeeds/rss/?outputType=xml",
       "kind": "rss",
       "languageCode": "en",
       "countryCode": "CA",
@@ -2597,24 +2437,6 @@
       },
       "origin": "catalogue",
       "attribution": "Global News"
-    },
-    {
-      "id": "nationalpost-all",
-      "publisherID": "nationalpost",
-      "url": "https://nationalpost.com/feed/",
-      "kind": "rss",
-      "languageCode": "en",
-      "countryCode": "CA",
-      "licence": "userAddOnly",
-      "permissions": {
-        "displayHeadline": true,
-        "displayExcerpt": false,
-        "aiProcessing": false,
-        "displayImages": false,
-        "offlineCaching": false
-      },
-      "origin": "catalogue",
-      "attribution": "National Post"
     },
     {
       "id": "rnz-national",
@@ -2833,24 +2655,6 @@
       },
       "origin": "catalogue",
       "attribution": "The Times of Israel"
-    },
-    {
-      "id": "news24-top",
-      "publisherID": "news24",
-      "url": "https://feeds.news24.com/articles/news24/TopStories/rss",
-      "kind": "rss",
-      "languageCode": "en",
-      "countryCode": "ZA",
-      "licence": "userAddOnly",
-      "permissions": {
-        "displayHeadline": true,
-        "displayExcerpt": false,
-        "aiProcessing": false,
-        "displayImages": false,
-        "offlineCaching": false
-      },
-      "origin": "catalogue",
-      "attribution": "News24"
     },
     {
       "id": "allafrica-latest",
