@@ -192,7 +192,8 @@ final class LumenUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "askLimitation").firstMatch.exists)
         // A follow-up keeps the topic.
         field.tap()
-        field.typeText("Why does that matter?\n")
+        field.typeText("Why does that matter?")
+        app.buttons["askSend"].tap()
         RunLoop.current.run(until: Date().addingTimeInterval(2))
         let foldable = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'fold'"))
         XCTAssertGreaterThanOrEqual(foldable.count, 2, "Follow-up answer should still be about the foldable iPhone")

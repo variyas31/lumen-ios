@@ -517,6 +517,10 @@ struct AskView: View {
                 .focused($focused)
                 .submitLabel(.send)
                 .onSubmit { send(question) }
+                // A multi-line field turns the Return key into a newline; treat it as Send instead.
+                .onChange(of: question) { _, new in
+                    if new.contains("\n") { send(new.replacingOccurrences(of: "\n", with: " ")) }
+                }
                 .padding(.horizontal, Tokens.Space.lg).padding(.vertical, Tokens.Space.md)
                 .accessibilityIdentifier("askField")
             if busy {

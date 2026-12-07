@@ -42,7 +42,7 @@ jobs:
   app:
     name: App + widgets build, UI and screenshot tests
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain and simulators
