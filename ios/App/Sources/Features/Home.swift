@@ -32,6 +32,9 @@ struct HomeView: View {
     @State private var showTips = false
     @Namespace private var zoom
 
+    /// Below this pane height a full-screen card is too cramped, so wide layouts list headlines.
+    static let minPagerHeight: CGFloat = 520
+
     private var items: [RankedStory] { model.feed(lens) }
     private var selectedStory: Story? {
         selectedID.flatMap { id in items.first { $0.story.id == id }?.story } ?? items.first?.story
@@ -43,13 +46,23 @@ struct HomeView: View {
                 header
                 FeedStrip(lenses: model.lenses, selection: $lens)
                 StatusBanner()
-                Group {
-                    if plan.showsReaderPane {
-                        // Wide: a scannable headline column; the reader beside it shows the selection.
-                        HeadlineList(items: items, selection: $selectedID)
-                    } else {
-                        StoryPager(lens: lens, items: items, zoom: zoom, current: $selectedID, onOpen: { detail = $0 })
+                GeometryReader { geo in
+                    Group {
+                        if plan.showsReaderPane && geo.size.height < Self.minPagerHeight {
+                            // Wide but short (phone landscape): a scannable headline column; the
+                            // reader beside it shows the selection.
+                            HeadlineList(items: items, selection: $selectedID)
+                        } else {
+                            // Phone portrait, and tall wide panes such as the unfolded iPhone Duo:
+                            // the swipe deck keeps every gesture. With a reader pane beside it, the
+                            // current card is what the reader shows, so opening never adds a sheet.
+                            StoryPager(lens: lens, items: items, zoom: zoom, current: $selectedID,
+                                       onOpen: { story in
+                                           if plan.showsReaderPane { selectedID = story.id } else { detail = story }
+                                       })
+                        }
                     }
+                    .frame(width: geo.size.width, height: geo.size.height)
                 }
                 .id(lens)
                 .transition(.opacity)

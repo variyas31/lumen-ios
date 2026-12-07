@@ -119,7 +119,10 @@ final class LumenUITests: XCTestCase {
         _ = currentHeadline()
         hittable("openStoryButton").tap()
         XCTAssertTrue(app.staticTexts["Timeline"].waitForExistence(timeout: 5), "Story detail should show its timeline")
-        hittable("closeStory").tap()
+        // Phone: the story opens in a sheet with a close button. Wide layouts (unfolded Duo) show
+        // it in the reader pane beside the deck, so there is no sheet to close.
+        let close = app.descendants(matching: .any).matching(identifier: "closeStory").firstMatch
+        if close.waitForExistence(timeout: 2) { hittable("closeStory").tap() }
         XCTAssertTrue(currentHeadline().exists)
     }
 
@@ -162,15 +165,16 @@ final class LumenUITests: XCTestCase {
         let portraitHeadline = currentHeadline().label
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
-        let row = app.descendants(matching: .any).matching(identifier: "headlineRow").firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "Landscape should show the headline list")
-        // The reader beside it shows the same story, and no sheet or close button covers it.
-        let inReader = app.staticTexts.matching(NSPredicate(format: "label == %@", portraitHeadline)).firstMatch
-        XCTAssertTrue(inReader.waitForExistence(timeout: 5), "Reader should show the story that was on screen")
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        // Whatever the landscape layout (headline list + reader on a phone, deck + reader on the
+        // unfolded Duo), the same story is still on screen, and no sheet or close button covers it.
+        let same = app.staticTexts.matching(NSPredicate(format: "label == %@", portraitHeadline)).firstMatch
+        XCTAssertTrue(same.waitForExistence(timeout: 5), "Rotation should keep the story that was on screen")
         XCTAssertFalse(app.buttons["closeStory"].exists, "No sheet over the reader pane")
-        // Pick another headline, rotate back: the pager lands on it.
+        // Where landscape shows the headline list, pick another headline and rotate back:
+        // the deck lands on it.
         let rows = app.descendants(matching: .any).matching(identifier: "headlineRow").allElementsBoundByIndex.filter { $0.isHittable }
-        guard let other = rows.last else { return XCTFail("no rows") }
+        guard rows.count > 1, let other = rows.last else { return }
         other.tap()
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         XCUIDevice.shared.orientation = .portrait

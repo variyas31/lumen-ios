@@ -78,7 +78,7 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcodebuild test-without-building -project Lumen.xcodeproj -scheme Lumen -configuration DebugFree \
             -destination "id=$UDID" -derivedDataPath ../DerivedData -resultBundlePath ../results/iphone17.xcresult $XCB_FLAGS \
-            -retry-tests-on-failure -test-iterations 2 \
+            -retry-tests-on-failure -test-iterations 2 -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
             2>&1 | tee ../uitest-iphone17.log | grep -E "Test (Case|Suite).*(passed|failed)|error:|\*\* TEST" \
             || { sed -n '/UI-HIERARCHY-BEGIN/,/UI-HIERARCHY-END/p' ../uitest-iphone17.log | head -400; tail -60 ../uitest-iphone17.log; exit 1; } 
       - name: UI + screenshot tests on iPhone Duo
@@ -95,7 +95,7 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcodebuild test-without-building -project Lumen.xcodeproj -scheme Lumen -configuration DebugFree \
             -destination "id=$UDID" -derivedDataPath ../DerivedData -resultBundlePath ../results/iphoneduo.xcresult $XCB_FLAGS \
-            -retry-tests-on-failure -test-iterations 2 \
+            -retry-tests-on-failure -test-iterations 2 -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
             2>&1 | tee ../uitest-duo.log | grep -E "Test (Case|Suite).*(passed|failed)|error:|\*\* TEST" \
             || { sed -n '/UI-HIERARCHY-BEGIN/,/UI-HIERARCHY-END/p' ../uitest-duo.log | head -400; tail -60 ../uitest-duo.log; exit 1; }
       - name: Export screenshots
