@@ -40,9 +40,17 @@ jobs:
         with: { name: core-tests-log, path: core-tests.log }
 
   app:
-    name: App + widgets build, UI and screenshot tests
+    # One job per device, each on its own fresh Mac: running the unfolded Duo simulator after the
+    # iPhone 17 one on the same runner twice ended in "runner lost communication".
+    name: App build, UI and screenshot tests (${{ matrix.device.name }})
     runs-on: xcode-27
-    timeout-minutes: 120
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        device:
+          - { name: "iPhone 17", key: iphone17, patterns: '"iPhone 17" "iPhone 17 Pro" "iPhone 18 Pro"', required: true }
+          - { name: "iPhone Duo", key: iphoneduo, patterns: '"iPhone Duo" "iPhone Duo*"', required: false }
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain and simulators
@@ -67,39 +75,25 @@ jobs:
       - name: Errors summary
         if: failure()
         run: grep -E "error:" build.log | sort -u | head -80 || true
-      - name: UI + screenshot tests on iPhone 17
-        timeout-minutes: 50
+      - name: UI + screenshot tests on ${{ matrix.device.name }}
         if: steps.build.outcome == 'success'
-        working-directory: ios
-        run: |
-          set -o pipefail
-          UDID=$(../scripts/ci_pick_sim.sh "iPhone 17" "iPhone 17 Pro" "iPhone 18 Pro")
-          # Boot first and wait: a cold simulator sometimes fails to start the test runner.
-          xcrun simctl boot "$UDID" 2>/dev/null || true
-          xcrun simctl bootstatus "$UDID" -b
-          xcodebuild test-without-building -project Lumen.xcodeproj -scheme Lumen -configuration DebugFree \
-            -destination "id=$UDID" -derivedDataPath ../DerivedData -resultBundlePath ../results/iphone17.xcresult $XCB_FLAGS \
-            -retry-tests-on-failure -test-iterations 2 -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
-            2>&1 | tee ../uitest-iphone17.log | grep -E "Test (Case|Suite).*(passed|failed)|error:|\*\* TEST" \
-            || { sed -n '/UI-HIERARCHY-BEGIN/,/UI-HIERARCHY-END/p' ../uitest-iphone17.log | head -400; tail -60 ../uitest-iphone17.log; exit 1; } 
-      - name: UI + screenshot tests on iPhone Duo
         timeout-minutes: 50
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ios
         run: |
           set -o pipefail
-          if ! UDID=$(../scripts/ci_pick_sim.sh "iPhone Duo" "iPhone Duo*"); then
-            echo "::warning::No iPhone Duo simulator on this runner image; skipped Duo UI tests."
+          if ! UDID=$(eval ../scripts/ci_pick_sim.sh ${{ matrix.device.patterns }}); then
+            if [ "${{ matrix.device.required }}" = "true" ]; then echo "::error::No ${{ matrix.device.name }} simulator"; exit 1; fi
+            echo "::warning::No ${{ matrix.device.name }} simulator on this runner image; skipped."
             exit 0
           fi
           # Boot first and wait: a cold simulator sometimes fails to start the test runner.
           xcrun simctl boot "$UDID" 2>/dev/null || true
           xcrun simctl bootstatus "$UDID" -b
           xcodebuild test-without-building -project Lumen.xcodeproj -scheme Lumen -configuration DebugFree \
-            -destination "id=$UDID" -derivedDataPath ../DerivedData -resultBundlePath ../results/iphoneduo.xcresult $XCB_FLAGS \
+            -destination "id=$UDID" -derivedDataPath ../DerivedData -resultBundlePath ../results/${{ matrix.device.key }}.xcresult $XCB_FLAGS \
             -retry-tests-on-failure -test-iterations 2 -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
-            2>&1 | tee ../uitest-duo.log | grep -E "Test (Case|Suite).*(passed|failed)|error:|\*\* TEST" \
-            || { sed -n '/UI-HIERARCHY-BEGIN/,/UI-HIERARCHY-END/p' ../uitest-duo.log | head -400; tail -60 ../uitest-duo.log; exit 1; }
+            2>&1 | tee ../uitest-${{ matrix.device.key }}.log | grep -E "Test (Case|Suite).*(passed|failed)|error:|\*\* TEST" \
+            || { sed -n '/UI-HIERARCHY-BEGIN/,/UI-HIERARCHY-END/p' ../uitest-${{ matrix.device.key }}.log | head -400; tail -60 ../uitest-${{ matrix.device.key }}.log; exit 1; }
       - name: Export screenshots
         if: always() && hashFiles('results/**') != ''
         run: |
@@ -111,7 +105,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: app-logs-and-screenshots
+          name: app-logs-and-screenshots-${{ matrix.device.key }}
           path: |
             build.log
             uitest-*.log
