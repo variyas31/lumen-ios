@@ -107,7 +107,7 @@ struct StoryTagRow: View {
             if isDeveloping {
                 Label("Developing", systemImage: "dot.radiowaves.left.and.right")
                     .foregroundStyle(Theme.claim(.developing).color)
-                    .symbolEffect(.variableColor.iterative, options: .repeating)
+                    .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !TestMode.isOn)
             }
             Text(updated, format: .relative(presentation: .named)).foregroundStyle(Theme.inkTertiary)
         }

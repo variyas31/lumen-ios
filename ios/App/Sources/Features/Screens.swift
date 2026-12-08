@@ -679,7 +679,7 @@ struct SuggestionChip: View {
 struct TypingDots: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { ctx in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || TestMode.isOn)) { ctx in
             let t = ctx.date.timeIntervalSinceReferenceDate
             HStack(spacing: 6) {
                 ForEach(0..<3, id: \.self) { i in

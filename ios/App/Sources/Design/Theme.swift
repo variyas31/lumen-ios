@@ -223,10 +223,12 @@ struct IconButtonStyle: ButtonStyle {
 struct Shimmer: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var x: CGFloat = -1
+    /// A never-ending animation keeps UI tests from ever seeing the app idle, so tests skip it.
+    private var animates: Bool { !reduceMotion && !TestMode.isOn }
     func body(content: Content) -> some View {
         content
             .overlay {
-                if !reduceMotion {
+                if animates {
                     GeometryReader { g in
                         LinearGradient(colors: [.clear, Theme.surface.opacity(0.7), .clear], startPoint: .leading, endPoint: .trailing)
                             .frame(width: g.size.width * 0.5)
@@ -237,7 +239,7 @@ struct Shimmer: ViewModifier {
                 }
             }
             .onAppear {
-                guard !reduceMotion else { return }
+                guard animates else { return }
                 withAnimation(.easeInOut(duration: 1.25).repeatForever(autoreverses: false)) { x = 1 }
             }
     }

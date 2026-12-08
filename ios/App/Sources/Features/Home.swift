@@ -373,7 +373,7 @@ struct EmptyStateView: View {
 struct LoadingSpectrum: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { ctx in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || TestMode.isOn)) { ctx in
             let t = ctx.date.timeIntervalSinceReferenceDate
             HStack(spacing: 3) {
                 ForEach(0..<6, id: \.self) { i in
