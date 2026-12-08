@@ -49,8 +49,8 @@ jobs:
       fail-fast: false
       matrix:
         device:
-          - { name: "iPhone 17", key: iphone17, patterns: '"iPhone 17" "iPhone 17 Pro" "iPhone 18 Pro"', required: true }
-          - { name: "iPhone Duo", key: iphoneduo, patterns: '"iPhone Duo" "iPhone Duo*"', required: false }
+          - { name: "iPhone 17", key: iphone17, p1: "iPhone 17", p2: "iPhone 17 Pro", p3: "iPhone 18 Pro", required: true }
+          - { name: "iPhone Duo", key: iphoneduo, p1: "iPhone Duo", p2: "iPhone Duo*", p3: "iPhone Duo*", required: false }
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain and simulators
@@ -81,7 +81,7 @@ jobs:
         working-directory: ios
         run: |
           set -o pipefail
-          if ! UDID=$(eval ../scripts/ci_pick_sim.sh ${{ matrix.device.patterns }}); then
+          if ! UDID=$(../scripts/ci_pick_sim.sh "${{ matrix.device.p1 }}" "${{ matrix.device.p2 }}" "${{ matrix.device.p3 }}"); then
             if [ "${{ matrix.device.required }}" = "true" ]; then echo "::error::No ${{ matrix.device.name }} simulator"; exit 1; fi
             echo "::warning::No ${{ matrix.device.name }} simulator on this runner image; skipped."
             exit 0
