@@ -68,6 +68,7 @@ jobs:
         if: failure()
         run: grep -E "error:" build.log | sort -u | head -80 || true
       - name: UI + screenshot tests on iPhone 17
+        timeout-minutes: 50
         if: steps.build.outcome == 'success'
         working-directory: ios
         run: |
@@ -82,6 +83,7 @@ jobs:
             2>&1 | tee ../uitest-iphone17.log | grep -E "Test (Case|Suite).*(passed|failed)|error:|\*\* TEST" \
             || { sed -n '/UI-HIERARCHY-BEGIN/,/UI-HIERARCHY-END/p' ../uitest-iphone17.log | head -400; tail -60 ../uitest-iphone17.log; exit 1; } 
       - name: UI + screenshot tests on iPhone Duo
+        timeout-minutes: 50
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ios
         run: |
