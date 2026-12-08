@@ -54,8 +54,12 @@ final class LumenUITests: XCTestCase {
 
     /// A deliberate full-height drag, like a thumb flicking to the next card.
     func flickToNextCard() {
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+        // Aim at the deck's column: on the unfolded Duo the screen centre is the reader pane.
+        let card = currentHeadline()
+        let width = max(1, app.frame.width)
+        let dx = card.exists && card.frame.width > 0 ? card.frame.midX / width : 0.5
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.78))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.12))
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
     }
 
